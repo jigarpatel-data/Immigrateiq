@@ -6,6 +6,7 @@ import type { User } from "firebase/auth";
 import { usePathname, useRouter } from "next/navigation";
 import { initAuthListener } from "@/lib/auth";
 import { db } from "@/lib/firebase";
+import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
 import { collection, query, where, onSnapshot, type Timestamp } from "firebase/firestore";
 
 type Subscription = {
@@ -28,6 +29,9 @@ const protectedPaths = [
     "/program-tracker",
     "/score-calculator",
     "/crs-calculator",
+    "/ontario-indemand-calculator",
+    "/ontario-international-student-calculator",
+    "/ontario-foreign-worker-calculator",
     "/chatbot",
     "/faq",
     "/profile",
@@ -47,8 +51,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(authUser);
       if (!authUser) {
         setSubscription(null);
-        setLoading(false);
       }
+      setLoading(false);
     });
     return () => unsubscribe();
   }, []);
@@ -58,22 +62,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const subscriptionsRef = collection(db, 'customers', user.uid, 'subscriptions');
       const q = query(subscriptionsRef, where("status", "in", ["trialing", "active"]));
       
-      const unsubscribeSub = onSnapshot(q, (snapshot) => {
-        if (!snapshot.empty) {
-          const subData = snapshot.docs[0].data() as Subscription;
-          setSubscription(subData);
-        } else {
+      const unsubscribeSub = onSnapshot(
+        q,
+        (snapshot) => {
+          if (!snapshot.empty) {
+            const subData = snapshot.docs[0].data() as Subscription;
+            setSubscription(subData);
+          } else {
+            setSubscription(null);
+          }
+        },
+        (err) => {
+          notifyFirestoreListenerError("useAuth:subscriptions", err);
           setSubscription(null);
         }
-      });
+      );
     return () => unsubscribeSub();
   }, [user, loading]);
-
-  useEffect(() => {
-    if (!user) {
-        setLoading(false);
-    }
-  }, [user])
 
   useEffect(() => {
     if (loading) return;

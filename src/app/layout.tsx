@@ -3,6 +3,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { AuthProvider } from '@/hooks/use-auth';
+import { FirestoreListenerErrorToast } from "@/components/firestore-listener-error-toast";
 
 export const metadata: Metadata = {
   title: 'Immigrateiq',
@@ -24,6 +25,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
           <AuthProvider>
             {children}
+            <FirestoreListenerErrorToast />
           </AuthProvider>
         <Toaster />
       </body>

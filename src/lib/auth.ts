@@ -20,6 +20,36 @@ type AuthResult = {
   error?: string | null;
 };
 
+/** Maps Firebase Auth error codes to clearer messages (especially network / config issues). */
+function formatAuthError(error: unknown): string {
+  const err = error as { code?: string; message?: string } | undefined;
+  const code = err?.code ?? "";
+  const raw = err?.message ?? "Something went wrong. Please try again.";
+
+  switch (code) {
+    case "auth/network-request-failed":
+      return (
+        "Network error: sign-in could not reach Google. Check your internet connection, VPN, or firewall. " +
+        "If this only happens on your deployed site, add your domain under Firebase Console → Authentication → Settings → Authorized domains, " +
+        "and confirm NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN matches your Firebase project (e.g. your-project.firebaseapp.com)."
+      );
+    case "auth/popup-blocked":
+      return "The sign-in pop-up was blocked. Allow pop-ups for this site and try again.";
+    case "auth/popup-closed-by-user":
+      return "Sign-in was cancelled.";
+    case "auth/unauthorized-domain":
+      return "This domain is not allowed for sign-in. Add it in Firebase Console → Authentication → Settings → Authorized domains.";
+    case "auth/operation-not-allowed":
+      return "This sign-in method is not enabled. Enable Email/Password or Google in Firebase Console → Authentication → Sign-in method.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Wait a few minutes and try again.";
+    case "auth/user-disabled":
+      return "This account has been disabled.";
+    default:
+      return raw;
+  }
+}
+
 export async function handleSignUp(email: string, password: string): Promise<AuthResult> {
   if (!auth) return { error: "Firebase is not configured." };
   try {
@@ -28,11 +58,12 @@ export async function handleSignUp(email: string, password: string): Promise<Aut
     // Send verification email but don't block login
     await sendEmailVerification(userCredential.user);
     return { user: userCredential.user, error: null };
-  } catch (error: any) {
-    if (error.code === 'auth/email-already-in-use') {
+  } catch (error: unknown) {
+    const err = error as { code?: string };
+    if (err.code === "auth/email-already-in-use") {
       return { error: "An account with this email address already exists." };
     }
-    return { error: error.message };
+    return { error: formatAuthError(error) };
   }
 }
 
@@ -44,11 +75,12 @@ export async function handleSignIn(email: string, password: string): Promise<Aut
     
     // Allow login even if email is not verified
     return { user: userCredential.user, error: null };
-  } catch (error: any) {
-    if (error.code === 'auth/invalid-credential') {
+  } catch (error: unknown) {
+    const err = error as { code?: string };
+    if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
       return { error: "Incorrect email or password. Please try again." };
     }
-    return { error: error.message };
+    return { error: formatAuthError(error) };
   }
 }
 
@@ -59,8 +91,8 @@ export async function handleGoogleSignIn(): Promise<AuthResult> {
     await setPersistence(auth, browserLocalPersistence);
     const result = await signInWithPopup(auth, provider);
     return { user: result.user, error: null };
-  } catch (error: any) {
-    return { error: error.message };
+  } catch (error: unknown) {
+    return { error: formatAuthError(error) };
   }
 }
 
@@ -69,8 +101,8 @@ export async function handleSignOut(): Promise<{error: string | null}> {
     try {
         await firebaseSignOut(auth);
         return { error: null };
-    } catch(error: any) {
-        return { error: error.message };
+    } catch (error: unknown) {
+        return { error: formatAuthError(error) };
     }
 }
 
@@ -79,8 +111,8 @@ export async function handlePasswordReset(email: string): Promise<{error: string
   try {
     await sendPasswordResetEmail(auth, email);
     return { error: null };
-  } catch (error: any) {
-    return { error: error.message };
+  } catch (error: unknown) {
+    return { error: formatAuthError(error) };
   }
 }
 
@@ -93,8 +125,8 @@ export async function handleProfileUpdate(profileData: { displayName?: string; p
         await updateProfile(auth.currentUser, profileData);
         await auth.currentUser.getIdToken(true);
         return { error: null };
-    } catch (error: any) {
-        return { error: error.message };
+    } catch (error: unknown) {
+        return { error: formatAuthError(error) };
     }
 }
 
@@ -110,8 +142,8 @@ export async function resendVerificationEmail(): Promise<{ error?: string }> {
     try {
         await sendEmailVerification(user);
         return {};
-    } catch (error: any) {
-        return { error: error.message };
+    } catch (error: unknown) {
+        return { error: formatAuthError(error) };
     }
 }
 

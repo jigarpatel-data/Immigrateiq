@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   Bot,
   Calculator,
+  ClipboardList,
   GanttChart,
   HelpCircle,
   LayoutDashboard,
@@ -40,6 +41,7 @@ import { useToast } from "@/hooks/use-toast";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/draw-tracker", icon: GanttChart, label: "Draw Tracker" },
+  { href: "/program-tracker", icon: ClipboardList, label: "Program Tracker" },
   { href: "/score-calculator", icon: Calculator, label: "Score Calculator" },
   { href: "/chatbot", icon: Bot, label: "AI Assistant" },
   { href: "/faq", icon: HelpCircle, label: "FAQ" },
@@ -84,9 +86,9 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
     };
 
     const currentPage = navItems.find(item => pathname.startsWith(item.href));
-    const pageTitle = currentPage ? currentPage.label : (pathname.startsWith("/crs-calculator") ? "CRS Calculator" : "");
-    const HeaderIcon = pathname.startsWith("/crs-calculator") ? Calculator : (currentPage?.icon ?? null);
-    const showBackToScoreCalculator = pathname.startsWith("/crs-calculator");
+    const pageTitle = currentPage ? currentPage.label : (pathname.startsWith("/crs-calculator") ? "CRS Calculator" : pathname.startsWith("/ontario-indemand-calculator") ? "Ontario In-Demand Skills" : pathname.startsWith("/ontario-international-student-calculator") ? "Ontario International Student" : pathname.startsWith("/ontario-foreign-worker-calculator") ? "Ontario Foreign Worker" : "");
+    const HeaderIcon = (pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator")) ? Calculator : (currentPage?.icon ?? null);
+    const showBackToScoreCalculator = pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator");
 
     const isEmailVerified = user?.emailVerified ?? false;
 

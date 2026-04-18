@@ -1,0 +1,83 @@
+/**
+ * Firestore storage for dashboard display preferences.
+ * Path: customers/{userId}/dashboardPreferences/cards
+ *
+ * Deploy Firestore rules: firebase deploy --only firestore:rules
+ */
+
+import { db } from "@/lib/firebase";
+import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
+import { doc, setDoc, onSnapshot } from "firebase/firestore";
+
+export type DashboardCardPreferences = {
+  showCurrentCrs: boolean;
+  showHypotheticalCrs: boolean;
+  showOntarioIndemand: boolean;
+  showOntarioInternationalStudent: boolean;
+  showOntarioForeignWorker: boolean;
+};
+
+const DEFAULT_PREFERENCES: DashboardCardPreferences = {
+  showCurrentCrs: true,
+  showHypotheticalCrs: true,
+  showOntarioIndemand: true,
+  showOntarioInternationalStudent: true,
+  showOntarioForeignWorker: true,
+};
+
+const DOC_ID = "cards";
+
+export async function setDashboardCardVisible(
+  userId: string,
+  card: keyof DashboardCardPreferences,
+  visible: boolean
+): Promise<{ error: string | null }> {
+  if (!db) return { error: "Database not configured" };
+
+  try {
+    const docRef = doc(db, "customers", userId, "dashboardPreferences", DOC_ID);
+    await setDoc(
+      docRef,
+      { [card]: visible },
+      { merge: true }
+    );
+    return { error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to update preferences";
+    return { error: message };
+  }
+}
+
+export function subscribeDashboardPreferences(
+  userId: string,
+  callback: (prefs: DashboardCardPreferences) => void
+): () => void {
+  if (!db) {
+    callback(DEFAULT_PREFERENCES);
+    return () => {};
+  }
+
+  const docRef = doc(db, "customers", userId, "dashboardPreferences", DOC_ID);
+  const unsubscribe = onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        callback(DEFAULT_PREFERENCES);
+        return;
+      }
+      const data = snapshot.data();
+      callback({
+        showCurrentCrs: data?.showCurrentCrs ?? true,
+        showHypotheticalCrs: data?.showHypotheticalCrs ?? true,
+        showOntarioIndemand: data?.showOntarioIndemand ?? true,
+        showOntarioInternationalStudent: data?.showOntarioInternationalStudent ?? true,
+        showOntarioForeignWorker: data?.showOntarioForeignWorker ?? true,
+      });
+    },
+    (err) => {
+      notifyFirestoreListenerError("subscribeDashboardPreferences", err);
+      callback(DEFAULT_PREFERENCES);
+    }
+  );
+  return unsubscribe;
+}

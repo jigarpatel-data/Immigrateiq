@@ -17,6 +17,19 @@ service cloud.firestore {
       match /crsScore/{docId} {
         allow read, write: if request.auth.uid == uid;
       }
+      match /ontarioIndemandScore/{docId} {
+        allow read, write: if request.auth.uid == uid;
+      }
+      match /ontarioInternationalStudentStream/{docId} {
+        allow read, write: if request.auth.uid == uid;
+      }
+      match /ontarioForeginworkerstream/{docId} {
+        allow read, write: if request.auth.uid == uid;
+      }
+      // Dashboard card visibility (which Ontario score cards to show)
+      match /dashboardPreferences/{docId} {
+        allow read, write: if request.auth.uid == uid;
+      }
     }
 
     match /products/{id} {

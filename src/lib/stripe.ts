@@ -33,21 +33,29 @@ export const getCheckoutUrl = async (
   });
 
   return new Promise<string>((resolve, reject) => {
-    const unsubscribe = onSnapshot(docRef, (snap) => {
-      const { error, url } = snap.data() as {
-        error?: { message: string };
-        url?: string;
-      };
-      if (error) {
-        unsubscribe();
-        reject(new Error(`An error occurred: ${error.message}`));
+    let unsubscribe: (() => void) | undefined;
+    unsubscribe = onSnapshot(
+      docRef,
+      (snap) => {
+        const { error, url } = snap.data() as {
+          error?: { message: string };
+          url?: string;
+        };
+        if (error) {
+          unsubscribe?.();
+          reject(new Error(`An error occurred: ${error.message}`));
+        }
+        if (url) {
+          console.log("Stripe Checkout URL:", url);
+          unsubscribe?.();
+          resolve(url);
+        }
+      },
+      (err) => {
+        unsubscribe?.();
+        reject(err);
       }
-      if (url) {
-        console.log("Stripe Checkout URL:", url);
-        unsubscribe();
-        resolve(url);
-      }
-    });
+    );
   });
 };
 

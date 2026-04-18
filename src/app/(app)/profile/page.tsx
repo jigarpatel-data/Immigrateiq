@@ -39,6 +39,7 @@ import { withAuth, useAuth } from "@/hooks/use-auth";
 import { handleProfileUpdate } from "@/lib/auth";
 import { getCheckoutUrl, getPortalUrl } from "@/lib/stripe";
 import { db, app } from "@/lib/firebase";
+import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
 import { collection, query, where, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
 import { Badge } from "@/components/ui/badge";
 
@@ -98,6 +99,7 @@ function ProfilePage() {
         setIsSubscriptionLoading(false);
       }, (error) => {
         console.error("Error fetching subscription:", error);
+        notifyFirestoreListenerError("profile:subscriptions", error);
         setIsSubscriptionLoading(false);
       });
 

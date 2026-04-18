@@ -269,7 +269,7 @@ export function DrawTrackerClient({
                            <div className="relative flex-grow">
                               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                               <Input 
-                                  placeholder="Search by NOC, category, or province..."
+                                  placeholder="Search by NOC/Occupation..."
                                   value={rawSearchTerm}
                                   onChange={(e) => setRawSearchTerm(e.target.value)}
                                   className="pl-10"

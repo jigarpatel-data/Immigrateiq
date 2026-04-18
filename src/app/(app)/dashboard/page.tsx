@@ -28,10 +28,23 @@ import {
   ChartLegendContent,
 } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, XAxis, Pie, PieChart } from "recharts";
-import { TrendingUp, Target, Users, CheckCircle, Calculator, Sparkles } from "lucide-react";
+import { TrendingUp, Target, Users, CheckCircle, Calculator, Sparkles, Maximize2, Minimize2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { subscribeCrsScore, subscribeHypotheticalCrsScore, type CrsScoreDocument } from "@/lib/crs-storage";
+import { subscribeOntarioIndemandScore, type OntarioIndemandScoreDocument } from "@/lib/ontario-indemand-storage";
+import { subscribeOntarioInternationalStudentScore, type OntarioInternationalStudentScoreDocument } from "@/lib/ontario-international-student-storage";
+import { subscribeOntarioForeignWorkerScore, type OntarioForeignWorkerScoreDocument } from "@/lib/ontario-foreign-worker-storage";
+import { subscribeDashboardPreferences, type DashboardCardPreferences } from "@/lib/dashboard-preferences";
 import type { ChartConfig } from "@/components/ui/chart";
+import { cn } from "@/lib/utils";
+
+function formatFirestoreDate(ts: unknown): string {
+  if (ts && typeof ts === "object" && "seconds" in ts) {
+    const s = (ts as { seconds: number }).seconds;
+    if (typeof s === "number") return new Date(s * 1000).toLocaleDateString();
+  }
+  return "—";
+}
 
 const chartData = [
   { month: "January", score: 480 },
@@ -86,20 +99,45 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const [crsScore, setCrsScore] = useState<CrsScoreDocument | null>(null);
   const [hypotheticalScore, setHypotheticalScore] = useState<CrsScoreDocument | null>(null);
+  const [ontarioScore, setOntarioScore] = useState<OntarioIndemandScoreDocument | null>(null);
+  const [ontarioStudentScore, setOntarioStudentScore] = useState<OntarioInternationalStudentScoreDocument | null>(null);
+  const [ontarioForeignWorkerScore, setOntarioForeignWorkerScore] = useState<OntarioForeignWorkerScoreDocument | null>(null);
+  const [dashboardPrefs, setDashboardPrefs] = useState<DashboardCardPreferences>({
+    showCurrentCrs: true,
+    showHypotheticalCrs: true,
+    showOntarioIndemand: true,
+    showOntarioInternationalStudent: true,
+    showOntarioForeignWorker: true,
+  });
+  const [ontarioTableOpen, setOntarioTableOpen] = useState(true);
+
+  const showOntarioSection =
+    dashboardPrefs.showOntarioIndemand ||
+    dashboardPrefs.showOntarioInternationalStudent ||
+    dashboardPrefs.showOntarioForeignWorker;
 
   useEffect(() => {
     if (!user) return;
     const unsubCurrent = subscribeCrsScore(user.uid, setCrsScore);
     const unsubHypo = subscribeHypotheticalCrsScore(user.uid, setHypotheticalScore);
+    const unsubOntario = subscribeOntarioIndemandScore(user.uid, setOntarioScore);
+    const unsubOntarioStudent = subscribeOntarioInternationalStudentScore(user.uid, setOntarioStudentScore);
+    const unsubOntarioForeignWorker = subscribeOntarioForeignWorkerScore(user.uid, setOntarioForeignWorkerScore);
+    const unsubPrefs = subscribeDashboardPreferences(user.uid, setDashboardPrefs);
     return () => {
       unsubCurrent();
       unsubHypo();
+      unsubOntario();
+      unsubOntarioStudent();
+      unsubOntarioForeignWorker();
+      unsubPrefs();
     };
   }, [user]);
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {dashboardPrefs.showCurrentCrs && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -141,6 +179,8 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+        )}
+        {dashboardPrefs.showHypotheticalCrs && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -182,6 +222,7 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+        )}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -223,6 +264,157 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {showOntarioSection && (
+        <Card>
+          <CardHeader
+            className={cn(
+              "flex flex-row flex-wrap items-start justify-between gap-2 space-y-0",
+              ontarioTableOpen && "pb-3"
+            )}
+          >
+            <CardTitle className="text-base">Other Score</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 gap-2"
+              onClick={() => setOntarioTableOpen((o) => !o)}
+              aria-expanded={ontarioTableOpen}
+              aria-label={ontarioTableOpen ? "Minimize table" : "Maximize table"}
+            >
+              {ontarioTableOpen ? (
+                <>
+                  <Minimize2 className="h-4 w-4" />
+                  Minimize
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-4 w-4" />
+                  Maximize
+                </>
+              )}
+            </Button>
+          </CardHeader>
+          {ontarioTableOpen && (
+            <CardContent className="pt-0">
+              <div className="relative w-full overflow-x-auto rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[180px]">Program</TableHead>
+                      <TableHead className="min-w-[100px]">Score</TableHead>
+                      <TableHead className="min-w-[110px]">Saved</TableHead>
+                      <TableHead className="w-[140px] text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dashboardPrefs.showOntarioIndemand && (
+                      <TableRow>
+                        <TableCell className="font-medium">Ontario In-Demand Skills</TableCell>
+                        <TableCell>
+                          {ontarioScore ? (
+                            <span>
+                              {ontarioScore.result.totalScore}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / {ontarioScore.result.maxScore}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatFirestoreDate(ontarioScore?.updatedAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/ontario-indemand-calculator">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {ontarioScore ? "Recalculate" : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate EOI
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {dashboardPrefs.showOntarioInternationalStudent && (
+                      <TableRow>
+                        <TableCell className="font-medium">Ontario International Student</TableCell>
+                        <TableCell>
+                          {ontarioStudentScore ? (
+                            <span>
+                              {ontarioStudentScore.result.totalScore}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / {ontarioStudentScore.result.maxScore}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatFirestoreDate(ontarioStudentScore?.updatedAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/ontario-international-student-calculator">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {ontarioStudentScore ? "Recalculate" : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate EOI
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {dashboardPrefs.showOntarioForeignWorker && (
+                      <TableRow>
+                        <TableCell className="font-medium">Ontario Foreign Worker</TableCell>
+                        <TableCell>
+                          {ontarioForeignWorkerScore ? (
+                            <span>
+                              {ontarioForeignWorkerScore.result.totalScore}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / {ontarioForeignWorkerScore.result.maxScore}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatFirestoreDate(ontarioForeignWorkerScore?.updatedAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/ontario-foreign-worker-calculator">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {ontarioForeignWorkerScore ? "Recalculate" : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate EOI
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="hidden sm:block">

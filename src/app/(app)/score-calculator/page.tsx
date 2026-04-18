@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ArrowRight, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 
 const calculators = [
   {
@@ -18,8 +18,26 @@ const calculators = [
     available: true,
   },
   {
+    title: "Ontario: Employer Job Offer In-Demand Skills Stream",
+    description: "Estimate your EOI points for the Ontario In-Demand Skills stream.",
+    href: "/ontario-indemand-calculator",
+    available: true,
+  },
+  {
+    title: "Ontario: International Student Stream",
+    description: "Estimate your EOI points for the Ontario International Student stream.",
+    href: "/ontario-international-student-calculator",
+    available: true,
+  },
+  {
+    title: "Ontario: Foreign Worker Stream",
+    description: "Estimate your EOI points for the Ontario Foreign Worker stream.",
+    href: "/ontario-foreign-worker-calculator",
+    available: true,
+  },
+  {
     title: "Ontario PNP Calculator",
-    description: "Estimate your eligibility for Ontario Provincial Nominee Program.",
+    description: "Estimate your eligibility for other Ontario Provincial Nominee Program streams.",
     href: "#",
     available: false,
   },
@@ -46,24 +64,20 @@ export default function ScoreCalculatorPage() {
             key={calc.title}
             className={
               calc.available
-                ? "hover:border-primary/50 hover:shadow-md transition-all cursor-pointer min-h-[180px] flex flex-col"
-                : "opacity-75 min-h-[180px] flex flex-col"
+                ? "hover:border-primary/50 hover:shadow-md transition-all cursor-pointer flex flex-col"
+                : "opacity-75 flex flex-col"
             }
           >
             {calc.available ? (
               <Link href={calc.href}>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg flex items-center gap-2">
+                  <CardTitle className="text-lg">
                     {calc.title}
-                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
                   </CardTitle>
                   <CardDescription className="text-sm leading-relaxed">
                     {calc.description}
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <span className="text-sm font-medium text-primary">Open calculator →</span>
-                </CardContent>
               </Link>
             ) : (
               <>

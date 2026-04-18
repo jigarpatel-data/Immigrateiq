@@ -4,6 +4,7 @@
  */
 
 import { db } from "@/lib/firebase";
+import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
 import { doc, setDoc, getDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import type { Timestamp } from "firebase/firestore";
 import type { CrsInput, CrsOutput, EducationLevel, LanguageScores } from "@/lib/crs";
@@ -148,7 +149,10 @@ export function subscribeCrsScore(
       }
       callback(snapshot.data() as CrsScoreDocument);
     },
-    () => callback(null)
+    (err) => {
+      notifyFirestoreListenerError("subscribeCrsScore", err);
+      callback(null);
+    }
   );
   return unsubscribe;
 }
@@ -172,7 +176,10 @@ export function subscribeHypotheticalCrsScore(
       }
       callback(snapshot.data() as CrsScoreDocument);
     },
-    () => callback(null)
+    (err) => {
+      notifyFirestoreListenerError("subscribeHypotheticalCrsScore", err);
+      callback(null);
+    }
   );
   return unsubscribe;
 }
