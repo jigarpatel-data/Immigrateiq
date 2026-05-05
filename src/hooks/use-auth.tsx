@@ -6,8 +6,15 @@ import type { User } from "firebase/auth";
 import { usePathname, useRouter } from "next/navigation";
 import { initAuthListener } from "@/lib/auth";
 import { db } from "@/lib/firebase";
-import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
-import { collection, query, where, onSnapshot, type Timestamp } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocs,
+  query,
+  setDoc,
+  where,
+  type Timestamp,
+} from "firebase/firestore";
 
 type Subscription = {
     status: 'active' | 'trialing' | 'past_due' | 'canceled';
@@ -26,6 +33,7 @@ const AuthContext = createContext<AuthContextType>({ user: null, loading: true, 
 const protectedPaths = [
     "/dashboard",
     "/draw-tracker",
+    "/draw-tracker-2",
     "/program-tracker",
     "/score-calculator",
     "/crs-calculator",
@@ -57,27 +65,52 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
+  /** Firestore only shows `customers` after a document exists; mirror Auth user for Stripe + app data. */
+  useEffect(() => {
+    if (!db || !user) return;
+    void (async () => {
+      try {
+        await setDoc(
+          doc(db, "customers", user.uid),
+          { email: user.email ?? null },
+          { merge: true }
+        );
+      } catch (err) {
+        console.warn("[useAuth] customers/{uid} write failed — deploy firestore.rules?", err);
+      }
+    })();
+  }, [user]);
+
   useEffect(() => {
     if (!db || !user || loading) return;
-    const subscriptionsRef = collection(db, 'customers', user.uid, 'subscriptions');
-      const q = query(subscriptionsRef, where("status", "in", ["trialing", "active"]));
-      
-      const unsubscribeSub = onSnapshot(
-        q,
-        (snapshot) => {
-          if (!snapshot.empty) {
-            const subData = snapshot.docs[0].data() as Subscription;
-            setSubscription(subData);
-          } else {
-            setSubscription(null);
-          }
-        },
-        (err) => {
-          notifyFirestoreListenerError("useAuth:subscriptions", err);
+
+    const firestore = db;
+    let cancelled = false;
+
+    const loadSubscriptions = async () => {
+      try {
+        const subscriptionsRef = collection(firestore, "customers", user.uid, "subscriptions");
+        const q = query(subscriptionsRef, where("status", "in", ["trialing", "active"]));
+        const snapshot = await getDocs(q);
+        if (cancelled) return;
+        if (!snapshot.empty) {
+          setSubscription(snapshot.docs[0].data() as Subscription);
+        } else {
           setSubscription(null);
         }
-      );
-    return () => unsubscribeSub();
+      } catch (err) {
+        if (!cancelled) {
+          console.warn("[useAuth] subscriptions fetch failed:", err);
+          setSubscription(null);
+        }
+      }
+    };
+
+    void loadSubscriptions();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user, loading]);
 
   useEffect(() => {

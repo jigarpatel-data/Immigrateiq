@@ -118,19 +118,32 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return;
-    const unsubCurrent = subscribeCrsScore(user.uid, setCrsScore);
-    const unsubHypo = subscribeHypotheticalCrsScore(user.uid, setHypotheticalScore);
-    const unsubOntario = subscribeOntarioIndemandScore(user.uid, setOntarioScore);
-    const unsubOntarioStudent = subscribeOntarioInternationalStudentScore(user.uid, setOntarioStudentScore);
-    const unsubOntarioForeignWorker = subscribeOntarioForeignWorkerScore(user.uid, setOntarioForeignWorkerScore);
-    const unsubPrefs = subscribeDashboardPreferences(user.uid, setDashboardPrefs);
+
+    let cancelled = false;
+    const unsubs: Array<() => void> = [];
+
+    void (async () => {
+      try {
+        // Ensure Auth token is attached to Firestore before listeners start (avoids transient permission-denied).
+        await user.getIdToken(true);
+      } catch (e) {
+        console.warn("[dashboard] getIdToken before Firestore listeners:", e);
+      }
+      if (cancelled) return;
+
+      unsubs.push(
+        subscribeCrsScore(user.uid, setCrsScore),
+        subscribeHypotheticalCrsScore(user.uid, setHypotheticalScore),
+        subscribeOntarioIndemandScore(user.uid, setOntarioScore),
+        subscribeOntarioInternationalStudentScore(user.uid, setOntarioStudentScore),
+        subscribeOntarioForeignWorkerScore(user.uid, setOntarioForeignWorkerScore),
+        subscribeDashboardPreferences(user.uid, setDashboardPrefs)
+      );
+    })();
+
     return () => {
-      unsubCurrent();
-      unsubHypo();
-      unsubOntario();
-      unsubOntarioStudent();
-      unsubOntarioForeignWorker();
-      unsubPrefs();
+      cancelled = true;
+      unsubs.forEach((u) => u());
     };
   }, [user]);
 

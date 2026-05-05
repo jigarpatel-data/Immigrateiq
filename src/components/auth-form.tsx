@@ -70,7 +70,8 @@ export function AuthForm() {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectToCheckout = searchParams.get('redirect_to') === 'checkout';
+  const redirectToCheckout = searchParams.get("redirect_to") === "checkout";
+  const checkoutPlan = searchParams.get("plan") === "basic" ? "basic" : "premium";
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -98,33 +99,96 @@ export function AuthForm() {
     ];
   }, [password]);
 
-  const onLoginSubmit = async (values: z.infer<typeof loginSchema>) => {
-    setLoading(true);
-    const { error, user } = await handleSignIn(values.email, values.password);
-    if (error) {
+  useEffect(() => {
+    if (searchParams.get("tab") === "signup") {
+      setActiveTab("signup");
+    }
+  }, [searchParams]);
+
+  const checkoutBannerMessage = redirectToCheckout
+    ? checkoutPlan === "basic"
+      ? "Sign in or create an account to subscribe to Basic ($1/mo)."
+      : "Sign in or create an account to subscribe to Premium ($5/mo)."
+    : null;
+
+  const tryCheckoutThenDashboard = async () => {
+    if (searchParams.get("redirect_to") !== "checkout") {
+      router.push("/dashboard");
+      return;
+    }
+    if (!app) {
       toast({
-        title: "Login Failed",
-        description: error,
+        title: "Configuration error",
+        description: "Firebase is not configured.",
         variant: "destructive",
       });
+      router.push("/dashboard");
+      return;
+    }
+    const priceId =
+      checkoutPlan === "basic"
+        ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC
+        : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+    if (!priceId) {
+      toast({
+        variant: "destructive",
+        title: "Checkout unavailable",
+        description:
+          checkoutPlan === "basic"
+            ? "Add NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC (Stripe Price id) for Basic."
+            : "Add NEXT_PUBLIC_STRIPE_PRICE_ID (Stripe Price id) for Premium.",
+      });
+      router.push("/dashboard");
+      return;
+    }
+    try {
+      const url = await getCheckoutUrl(app, priceId);
+      window.location.assign(url);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Could not start checkout.";
+      toast({
+        variant: "destructive",
+        title: "Checkout failed",
+        description: message,
+      });
+      // Full navigation avoids a race where /dashboard renders before AuthProvider sees the new user and sends you back to /auth.
+      window.location.replace(`${window.location.origin}/dashboard`);
+    }
+  };
+
+  const onLoginSubmit = async (values: z.infer<typeof loginSchema>) => {
+    setLoading(true);
+    try {
+      const { error, user } = await handleSignIn(values.email, values.password);
+      if (error) {
+        toast({
+          title: "Login Failed",
+          description: error,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (user) await tryCheckoutThenDashboard();
+    } finally {
       setLoading(false);
-    } else if (user) {
-       router.push('/dashboard');
     }
   };
 
   const onSignUpSubmit = async (values: z.infer<typeof signUpSchema>) => {
     setLoading(true);
-    const { error, user } = await handleSignUp(values.email, values.password);
-    if (error) {
-      toast({
-        title: "Sign Up Failed",
-        description: error,
-        variant: "destructive",
-      });
+    try {
+      const { error, user } = await handleSignUp(values.email, values.password);
+      if (error) {
+        toast({
+          title: "Sign Up Failed",
+          description: error,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (user) await tryCheckoutThenDashboard();
+    } finally {
       setLoading(false);
-    } else if (user) {
-        router.push('/dashboard');
     }
   };
 
@@ -151,16 +215,19 @@ export function AuthForm() {
 
   const onGoogleSignIn = async () => {
     setLoading(true);
-    const { error, user } = await handleGoogleSignIn();
-    if (error) {
+    try {
+      const { error, user } = await handleGoogleSignIn();
+      if (error) {
         toast({
-            title: "Google Sign-In Failed",
-            description: error,
-            variant: "destructive",
+          title: "Google Sign-In Failed",
+          description: error,
+          variant: "destructive",
         });
-        setLoading(false);
-    } else if (user) {
-       router.push('/dashboard');
+        return;
+      }
+      if (user) await tryCheckoutThenDashboard();
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -174,9 +241,9 @@ export function AuthForm() {
         </TabsList>
         <TabsContent value="login">
           <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
-            {redirectToCheckout && (
+            {checkoutBannerMessage && (
                 <div className="mb-4 text-center text-sm p-3 bg-muted rounded-md text-muted-foreground">
-                    <p>Sign in or create an account to complete your premium purchase.</p>
+                    <p>{checkoutBannerMessage}</p>
                 </div>
             )}
             <Form {...loginForm}>
@@ -245,9 +312,9 @@ export function AuthForm() {
         </TabsContent>
         <TabsContent value="signup">
             <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
-              {redirectToCheckout && (
+              {checkoutBannerMessage && (
                   <div className="mb-4 text-center text-sm p-3 bg-muted rounded-md text-muted-foreground">
-                      <p>Create an account to complete your premium purchase.</p>
+                      <p>{checkoutBannerMessage}</p>
                   </div>
               )}
               <Form {...signUpForm}>
@@ -318,6 +385,18 @@ export function AuthForm() {
             </div>
         </TabsContent>
       </Tabs>
+      {!redirectToCheckout && (
+        <p className="mt-4 text-center text-xs text-muted-foreground px-1 leading-relaxed">
+          To pay after sign up, use{" "}
+          <Link href="/#pricing" className="underline underline-offset-2 text-foreground">
+            Pricing
+          </Link>{" "}
+          and click <span className="text-foreground font-medium">Get Basic</span> or{" "}
+          <span className="text-foreground font-medium">Go Premium</span>. The address bar must include{" "}
+          <code className="text-[11px] bg-muted px-1 py-0.5 rounded">redirect_to=checkout</code> or you will only
+          create an account (no Stripe).
+        </p>
+      )}
       <AlertDialogContent>
         <Form {...passwordResetForm}>
           <form onSubmit={passwordResetForm.handleSubmit(onPasswordResetSubmit)}>

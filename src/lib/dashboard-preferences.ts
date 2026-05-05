@@ -75,7 +75,16 @@ export function subscribeDashboardPreferences(
       });
     },
     (err) => {
-      notifyFirestoreListenerError("subscribeDashboardPreferences", err);
+      const code =
+        err && typeof err === "object" && "code" in err && typeof (err as { code: unknown }).code === "string"
+          ? (err as { code: string }).code
+          : undefined;
+      // permission-denied: rules not deployed / wrong project / token race — UI already uses defaults.
+      if (code !== "permission-denied") {
+        notifyFirestoreListenerError("subscribeDashboardPreferences", err);
+      } else {
+        console.warn("[subscribeDashboardPreferences] permission-denied (using defaults). Deploy firestore.rules to this Firebase project.", err);
+      }
       callback(DEFAULT_PREFERENCES);
     }
   );

@@ -25,11 +25,14 @@ export function FirestoreListenerErrorToast() {
       lastShown.current = now;
 
       const detail = (e as CustomEvent<FirestoreListenerErrorDetail>).detail;
+      const hint = detail?.source
+        ? ` (${detail.source})`
+        : "";
       toast({
         variant: "destructive",
         title: "Live data could not sync",
         description:
-          "Your connection to the database was interrupted. Refresh the page if scores or billing look wrong.",
+          `Your connection to the database was interrupted${hint}. Refresh the page if scores or billing look wrong.`,
         action: (
           <ToastAction altText="Refresh page" onClick={() => window.location.reload()}>
             Refresh

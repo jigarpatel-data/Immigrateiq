@@ -1,5 +1,13 @@
 {
   "projects": {
     "default": "thecanindian"
+  },
+  "targets": {},
+  "etags": {
+    "immigration-uni-84368757-ca3d4": {
+      "extensionInstances": {
+        "firestore-stripe-payments": "a1e736c0ee66236a499ddc0a1852043177887ee45eeb63217af2f89129bb02d2"
+      }
+    }
   }
 }

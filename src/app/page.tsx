@@ -93,12 +93,45 @@ export default function HomePage() {
   const { user } = useAuth();
   const router = useRouter();
 
+  const premiumCheckoutPath =
+    "/auth?tab=signup&redirect_to=checkout&plan=premium";
+
   const onCheckout = async () => {
-    toast({
-        variant: "default",
-        title: "Temporarily Disabled",
-        description: "This feature is temporarily disabled for maintenance.",
-    });
+    if (!app) {
+      toast({
+        variant: "destructive",
+        title: "Checkout unavailable",
+        description: "Firebase is not configured.",
+      });
+      return;
+    }
+    const priceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+    if (!priceId) {
+      toast({
+        variant: "destructive",
+        title: "Checkout unavailable",
+        description: "Add NEXT_PUBLIC_STRIPE_PRICE_ID in your environment.",
+      });
+      return;
+    }
+    if (!user) {
+      router.push(premiumCheckoutPath);
+      return;
+    }
+    setIsCheckoutLoading(true);
+    try {
+      const url = await getCheckoutUrl(app, priceId);
+      window.location.assign(url);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Could not start checkout.";
+      toast({
+        variant: "destructive",
+        title: "Checkout failed",
+        description: message,
+      });
+    } finally {
+      setIsCheckoutLoading(false);
+    }
   };
 
 
@@ -116,7 +149,7 @@ export default function HomePage() {
                     <Link href="/auth">Sign In</Link>
                 </Button>
                 <Button size="sm" asChild className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/80">
-                    <Link href="/auth">Get Started</Link>
+                    <Link href="/#pricing">Get Started</Link>
                 </Button>
             </div>
             <div className="md:hidden">
@@ -135,7 +168,7 @@ export default function HomePage() {
                                 </Link>
                             </SheetClose>
                              <SheetClose asChild>
-                                <Link href="/auth" className="text-foreground transition-colors hover:text-foreground">
+                                <Link href="/#pricing" className="text-foreground transition-colors hover:text-foreground">
                                     Get Started
                                 </Link>
                             </SheetClose>
@@ -201,7 +234,7 @@ export default function HomePage() {
         <section id="features">
           <div className="w-full px-[5%] bg-background">
             <div className="w-full">
-              <div className="max-w-7xl mx-0 text-center py-20 mt-5 mb-5 px-2.5">
+              <div className="max-w-7xl mx-auto text-center py-20 mt-5 mb-5 px-2.5">
                 <h2 className="text-2xl font-bold">How It Works</h2>
                 <p className="mt-4 max-w-2xl mx-auto text-muted-foreground text-sm">
                     Everything you need for a smarter immigration strategy.
@@ -249,15 +282,15 @@ export default function HomePage() {
             <div className="w-full max-w-7xl mx-auto px-[5%] py-20 text-center bg-background">
                 <h2 className="text-2xl font-bold">Ready to take the next step?</h2>
                 <div className="mt-6">
-                    <Link href="/auth">
-                        <Button size="lg">Get Started Free</Button>
+                    <Link href="/#pricing">
+                        <Button size="lg">Get Started</Button>
                     </Link>
                 </div>
             </div>
         </section>
 
         {/* Pricing Section */}
-        <section id="pricing">
+        <section id="pricing" className="scroll-mt-24">
             <div className="w-full px-[5%]">
               <div className="w-full bg-muted">
                 <div className="max-w-7xl mx-auto text-center py-20">
@@ -265,11 +298,11 @@ export default function HomePage() {
                     <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
                         <Card className="text-left shadow-lg">
                             <CardHeader>
-                                <CardTitle>Free</CardTitle>
+                                <CardTitle>Basic</CardTitle>
                                 <CardDescription>Get started with the essentials.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <p className="text-3xl font-bold">$0</p>
+                                <p className="text-3xl font-bold">$1 <span className="text-base font-normal text-muted-foreground">/ month</span></p>
                                 <ul className="space-y-2 text-muted-foreground">
                                     <li className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-500" /> Basic Score eligibility check</li>
                                     <li className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-500" /> Chatbot trial (3 days)</li>
@@ -277,8 +310,8 @@ export default function HomePage() {
                                 </ul>
                             </CardContent>
                             <CardFooter>
-                                <Link href="/auth" className="w-full">
-                                    <Button className="w-full" variant="secondary">Start for Free</Button>
+                                <Link href="/auth?tab=signup&redirect_to=checkout&plan=basic" className="w-full">
+                                    <Button className="w-full" variant="secondary">Get Basic</Button>
                                 </Link>
                             </CardFooter>
                         </Card>
@@ -328,7 +361,7 @@ export default function HomePage() {
         <section id="faq">
           <div className="w-full px-[5%] py-20">
             <div className="w-full">
-              <div className="max-w-7xl max-w-3xl px-0 mx-[10px]">
+              <div className="max-w-3xl mx-auto px-0 w-full">
                   <h2 className="text-2xl font-bold text-center">Frequently Asked Questions</h2>
                   <Accordion type="single" collapsible className="w-full mt-8">
                       {faqData.map((faq, index) => (
@@ -348,10 +381,10 @@ export default function HomePage() {
         {/* Final CTA */}
         <section id="final-cta" className="py-20 border-t bg-background">
           <div className="w-full max-w-7xl mx-auto px-[5%] text-center">
-            <h2 className="text-2xl font-bold">Start your PR journey today - it’s free.</h2>
+            <h2 className="text-2xl font-bold">Start your PR journey today from $1/month.</h2>
             <div className="mt-6">
-                <Link href="/auth">
-                    <Button size="lg">Get Started Free</Button>
+                <Link href="/#pricing">
+                    <Button size="lg">Get Started</Button>
                 </Link>
             </div>
           </div>

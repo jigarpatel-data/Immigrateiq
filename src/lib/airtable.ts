@@ -1,18 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-
-// Define a schema for your draw data for type safety
-const DrawFieldsSchema = z.object({
-    'Draw Date': z.string(),
-    Province: z.string(),
-    Category: z.string(),
-    Score: z.string().optional(),
-    'Total Draw Invitations': z.string().optional(),
-    'NOC/Other': z.string(),
-    URL: z.string().url(),
-    Details: z.string().optional(),
-});
+import { DrawFieldsSchema } from '@/lib/draw-types';
 
 const AirtableRecordSchema = z.object({
     id: z.string(),
@@ -40,8 +29,6 @@ const AirtableUniqueValueResponseSchema = z.object({
     offset: z.string().optional(),
 });
 
-
-export type Draw = z.infer<typeof DrawFieldsSchema> & { id: string };
 
 type AirtableResult = { 
   draws?: {id: string, fields: z.infer<typeof DrawFieldsSchema>}[], 

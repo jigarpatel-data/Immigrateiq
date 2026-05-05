@@ -1,7 +1,7 @@
 
 import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore, type Firestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -21,7 +21,17 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
     try {
         app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
         auth = getAuth(app);
-        db = getFirestore(app);
+        // Client: prefer long-polling to reduce flaky WebChannel disconnects behind some proxies/VPNs.
+        // Server / SSR: plain getFirestore is enough.
+        if (typeof window !== "undefined") {
+          try {
+            db = initializeFirestore(app, { experimentalForceLongPolling: true });
+          } catch {
+            db = getFirestore(app);
+          }
+        } else {
+          db = getFirestore(app);
+        }
     } catch (e) {
         console.error("Failed to initialize Firebase", e);
     }

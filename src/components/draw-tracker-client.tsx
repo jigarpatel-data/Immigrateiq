@@ -27,17 +27,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
-import { Award, Building, Calendar, ExternalLink, Filter, Info, Loader2, Search, Users, X, ArrowUp, List, Table as TableIcon, ChevronsRight, ChevronsLeft, Separator as SeparatorIcon } from 'lucide-react';
+import { ExternalLink, Filter, Loader2, Search, X, ArrowUp, ChevronsRight, ChevronsLeft } from "lucide-react";
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { getAirtableDraws, type Draw } from '@/lib/airtable';
-import { Separator } from '@/components/ui/separator';
+import { getAirtableDraws } from '@/lib/airtable';
+import type { Draw } from '@/lib/draw-types';
 import { getDrawDetails, getEnhancedSearchTerm } from '@/lib/actions';
 import {
   Sheet,
@@ -52,6 +46,11 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { DrawRowCard } from '@/components/draw-row-card';
+import {
+  drawPanelDetailsShowLoader,
+  resolveDrawPanelDetailsHtml,
+} from '@/lib/draw-details-display';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 
@@ -242,20 +241,35 @@ export function DrawTrackerClient({
   
   const activeFilterCount = [activeSearchTerm, provinceFilter, categoryFilter].filter(f => f && f !== 'All').length;
 
-  const DrawDetailsContent = () => (
-    <>
-      {loadingDetails ? (
-        <div className="flex items-center justify-center h-full">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      ) : (
-        <div
-          className="prose prose-sm dark:prose-invert max-w-none"
-          dangerouslySetInnerHTML={{ __html: details[selectedDraw?.id!] || 'No additional details available.' }}
-        />
-      )}
-    </>
-  );
+  const emptyDetailsHtml =
+    '<p class="text-muted-foreground">No additional details available.</p>';
+
+  const DrawDetailsContent = () => {
+    const showLoader = drawPanelDetailsShowLoader(
+      selectedDraw,
+      loadingDetails,
+      details
+    );
+    const html = resolveDrawPanelDetailsHtml(
+      selectedDraw,
+      details,
+      emptyDetailsHtml
+    );
+    return (
+      <>
+        {showLoader ? (
+          <div className="flex items-center justify-center h-full">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : (
+          <div
+            className="prose prose-sm dark:prose-invert max-w-none"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -275,13 +289,20 @@ export function DrawTrackerClient({
                                   className="pl-10"
                               />
                           </div>
-                          <div className="hidden lg:flex items-center space-x-2">
+                          <div className="hidden shrink-0 items-center gap-2 lg:flex">
                             <Switch
-                              id="table-view-switch"
+                              id="draw-tracker-table-layout"
                               checked={viewMode === 'table'}
-                              onCheckedChange={(checked) => setViewMode(checked ? 'table' : 'card')}
+                              onCheckedChange={(checked) =>
+                                setViewMode(checked ? 'table' : 'card')
+                              }
                             />
-                            <Label htmlFor="table-view-switch">Table View</Label>
+                            <Label
+                              htmlFor="draw-tracker-table-layout"
+                              className="cursor-pointer text-sm font-medium whitespace-nowrap leading-none"
+                            >
+                              Table
+                            </Label>
                           </div>
                           <Sheet open={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
                             <SheetTrigger asChild>
@@ -396,71 +417,16 @@ export function DrawTrackerClient({
                             {(viewMode === 'card' || isMobile) ? (
                                 <div className="space-y-4 pt-4">
                                     {allDraws.map((draw) => (
-                                        <Card 
-                                            key={draw.id} 
-                                            onClick={() => handleDrawClick(draw)}
-                                            className={cn(
-                                                "cursor-pointer transition-all shadow-lg",
-                                                selectedDraw?.id === draw.id && 'border-primary ring-2 ring-primary'
-                                            )}
-                                        >
-                                        <div className="p-4 space-y-3">
-                                            <div className="flex justify-between items-center gap-4">
-                                                <div className="flex-1">
-                                                    <span className="text-xs text-muted-foreground flex items-center gap-2"><Calendar className="h-4 w-4" />{draw["Draw Date"]}</span>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    <Badge variant="outline" className="flex items-center gap-1.5 text-xs font-normal">
-                                                      <Building className="h-3.5 w-3.5" />
-                                                      {draw.Province}
-                                                    </Badge>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild onClick={(e) => e.stopPropagation()}>
-                                                        <Link href={draw.URL} target="_blank" rel="noopener noreferrer">
-                                                            <ExternalLink className="h-4 w-4" />
-                                                            <span className="sr-only">Source</span>
-                                                        </Link>
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                            <Separator />
-                                            <div className="space-y-2 text-xs">
-                                                <p className="font-semibold text-sm">{draw.Category}</p>
-                                                <div className="flex flex-col sm:flex-row sm:gap-6">
-                                                  <div className="flex items-center gap-2 sm:w-40">
-                                                    <span className="text-muted-foreground">Min. Score:</span>
-                                                    <span className="font-semibold">{draw.Score || 'N/A'}</span>
-                                                  </div>
-                                                  <Separator orientation="vertical" className="h-5 hidden sm:block" />
-                                                  <div className="flex items-center gap-2">
-                                                    <span className="text-muted-foreground">Invitations:</span>
-                                                    <div className="flex items-center gap-1.5">
-                                                      <span className="font-semibold">{draw["Total Draw Invitations"] || 'N/A'}</span>
-                                                      <TooltipProvider>
-                                                        <Tooltip>
-                                                          <TooltipTrigger asChild>
-                                                            <button onClick={(e) => e.stopPropagation()}>
-                                                              <Info className="h-4 w-4 text-muted-foreground" />
-                                                            </button>
-                                                          </TooltipTrigger>
-                                                          <TooltipContent>
-                                                            <p className="max-w-xs">Invitations for this specific draw, not just this occupation.</p>
-                                                          </TooltipContent>
-                                                        </Tooltip>
-                                                      </TooltipProvider>
-                                                    </div>
-                                                  </div>
-                                                </div>
-                                                <div className="flex justify-start items-start gap-2">
-                                                    <span className="text-muted-foreground shrink-0">NOC/Occupations:</span>
-                                                    <span className="font-semibold text-left" title={draw["NOC/Other"] || 'Not specified'}>{draw["NOC/Other"] || 'Not specified'}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        </Card>
+                                        <DrawRowCard
+                                            key={draw.id}
+                                            draw={draw}
+                                            selected={selectedDraw === draw}
+                                            onSelect={() => handleDrawClick(draw)}
+                                        />
                                     ))}
                                 </div>
                             ) : (
-                                <div className="pt-4">
+                                <>
                                 <Card className="shadow-lg">
                                     <div className="relative overflow-x-auto">
                                     <Table>
@@ -471,7 +437,7 @@ export function DrawTrackerClient({
                                                 <TableHead>Province</TableHead>
                                                 <TableHead className="text-right whitespace-nowrap">Score</TableHead>
                                                 <TableHead className="text-right whitespace-nowrap">Invitations</TableHead>
-                                                <TableHead>NOC/Occupations</TableHead>
+                                                <TableHead>NOC/Occupations/Teer</TableHead>
                                                 <TableHead>Source</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -480,7 +446,7 @@ export function DrawTrackerClient({
                                             <TableRow 
                                                 key={draw.id} 
                                                 onClick={() => handleDrawClick(draw)}
-                                                className={cn("cursor-pointer", selectedDraw?.id === draw.id && 'bg-muted/50')}
+                                                className={cn("cursor-pointer", selectedDraw === draw && 'bg-muted/50')}
                                             >
                                                 <TableCell className="whitespace-nowrap">{draw["Draw Date"]}</TableCell>
                                                 <TableCell>{draw.Category}</TableCell>
@@ -502,7 +468,7 @@ export function DrawTrackerClient({
                                     </Table>
                                     </div>
                                 </Card>
-                                </div>
+                                </>
                             )}
 
                             {loadingMore && (

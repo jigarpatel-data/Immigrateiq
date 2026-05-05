@@ -32,6 +32,7 @@ import {
   User,
   GraduationCap,
   MailWarning,
+  CreditCard,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { handleSignOut, resendVerificationEmail } from "@/lib/auth";
@@ -41,12 +42,19 @@ import { useToast } from "@/hooks/use-toast";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/draw-tracker", icon: GanttChart, label: "Draw Tracker" },
+  { href: "/draw-tracker-2", icon: GanttChart, label: "Draw Tracker (Supabase)" },
   { href: "/program-tracker", icon: ClipboardList, label: "Program Tracker" },
   { href: "/score-calculator", icon: Calculator, label: "Score Calculator" },
   { href: "/chatbot", icon: Bot, label: "AI Assistant" },
   { href: "/faq", icon: HelpCircle, label: "FAQ" },
+  { href: "/#pricing", icon: CreditCard, label: "Plans" },
   { href: "/profile", icon: User, label: "Profile", hidden: true },
 ];
+
+function isRouteActive(pathname: string, href: string): boolean {
+  if (href.startsWith("/#")) return false;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 function AppLayoutComponent({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -85,7 +93,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const currentPage = navItems.find(item => pathname.startsWith(item.href));
+    const currentPage = navItems.find(item => isRouteActive(pathname, item.href));
     const pageTitle = currentPage ? currentPage.label : (pathname.startsWith("/crs-calculator") ? "CRS Calculator" : pathname.startsWith("/ontario-indemand-calculator") ? "Ontario In-Demand Skills" : pathname.startsWith("/ontario-international-student-calculator") ? "Ontario International Student" : pathname.startsWith("/ontario-foreign-worker-calculator") ? "Ontario Foreign Worker" : "");
     const HeaderIcon = (pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator")) ? Calculator : (currentPage?.icon ?? null);
     const showBackToScoreCalculator = pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator");
@@ -113,7 +121,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                 <SidebarMenuItem key={item.href}>
                   <Link href={item.href} onClick={handleLinkClick}>
                     <SidebarMenuButton
-                      isActive={pathname.startsWith(item.href)}
+                      isActive={isRouteActive(pathname, item.href)}
                       tooltip={{ children: item.label }}
                     >
                       <item.icon />

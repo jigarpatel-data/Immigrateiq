@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Loader2, User, ExternalLink, ShieldCheck } from "lucide-react";
 import { withAuth, useAuth } from "@/hooks/use-auth";
 import { handleProfileUpdate } from "@/lib/auth";
@@ -41,8 +42,6 @@ import { getCheckoutUrl, getPortalUrl } from "@/lib/stripe";
 import { db, app } from "@/lib/firebase";
 import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
 import { collection, query, where, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
-import { Badge } from "@/components/ui/badge";
-
 const profileSchema = z.object({
   name: z.string().min(1, "Name is required."),
   email: z.string().email("Invalid email address.").optional(),
@@ -66,6 +65,7 @@ function ProfilePage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
+  const [checkoutTier, setCheckoutTier] = useState<"basic" | "premium" | null>(null);
   const [isPortalLoading, setIsPortalLoading] = useState(false);
   const { user } = useAuth();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -128,28 +128,80 @@ function ProfilePage() {
     setLoading(false);
   };
   
-  const onUpgrade = async () => {
-    toast({
-        variant: "default",
-        title: "Temporarily Disabled",
-        description: "This feature is temporarily disabled for maintenance.",
-    });
+  const startCheckout = async (tier: "basic" | "premium") => {
+    if (!app) {
+      toast({
+        variant: "destructive",
+        title: "Firebase not configured",
+        description: "Check your NEXT_PUBLIC_FIREBASE_* environment variables.",
+      });
+      return;
+    }
+    const priceId =
+      tier === "basic"
+        ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC
+        : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+    if (!priceId) {
+      toast({
+        variant: "destructive",
+        title: "Stripe price not configured",
+        description:
+          tier === "basic"
+            ? "Add NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC to .env.local (Stripe Price id)."
+            : "Add NEXT_PUBLIC_STRIPE_PRICE_ID to .env.local (Stripe Price id).",
+      });
+      return;
+    }
+    setCheckoutTier(tier);
+    setIsCheckoutLoading(true);
+    try {
+      const url = await getCheckoutUrl(app, priceId);
+      window.location.assign(url);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Could not start checkout.";
+      toast({
+        variant: "destructive",
+        title: "Checkout failed",
+        description: message,
+      });
+    } finally {
+      setIsCheckoutLoading(false);
+      setCheckoutTier(null);
+    }
   };
 
   const onManageBilling = async () => {
-    toast({
-        variant: "default",
-        title: "Temporarily Disabled",
-        description: "This feature is temporarily disabled for maintenance.",
-    });
+    if (!app) {
+      toast({
+        variant: "destructive",
+        title: "Firebase not configured",
+        description: "Check your NEXT_PUBLIC_FIREBASE_* environment variables.",
+      });
+      return;
+    }
+    setIsPortalLoading(true);
+    try {
+      const url = await getPortalUrl(app);
+      window.location.assign(url);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Could not open billing portal.";
+      toast({
+        variant: "destructive",
+        title: "Billing portal failed",
+        description: message,
+      });
+    } finally {
+      setIsPortalLoading(false);
+    }
   };
 
   if (!user) {
     return null;
   }
 
-  const currentPlan = subscription ? "Premium" : "Free";
-  const currentPlanText = subscription ? "Premium ($5)" : "Free";
+  const currentPlanText = subscription
+    ? "Premium ($5)"
+    : "No active subscription";
   const nextBillingDate = subscription?.current_period_end 
     ? new Date(subscription.current_period_end.seconds * 1000).toLocaleDateString()
     : null;
@@ -228,11 +280,38 @@ function ProfilePage() {
                                 <div>
                                     <p className="font-semibold">Current Plan</p>
                                     <p className="text-muted-foreground">{currentPlanText}</p>
+                                    {!subscription && (
+                                      <p className="text-sm text-muted-foreground mt-1">
+                                        Subscribe below or view all options on{" "}
+                                        <Link href="/#pricing" className="underline text-foreground">
+                                          Plans
+                                        </Link>
+                                        .
+                                      </p>
+                                    )}
                                 </div>
-                                {currentPlan === "Free" && (
-                                    <Button onClick={onUpgrade} disabled={isCheckoutLoading}>
-                                        {isCheckoutLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Upgrade to Premium"}
-                                    </Button>
+                                {!subscription && (
+                                    <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                                      <Button
+                                        variant="secondary"
+                                        disabled={isCheckoutLoading}
+                                        onClick={() => void startCheckout("basic")}
+                                      >
+                                        {isCheckoutLoading && checkoutTier === "basic" ? (
+                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : null}
+                                        Subscribe to Basic ($1/mo)
+                                      </Button>
+                                      <Button
+                                        disabled={isCheckoutLoading}
+                                        onClick={() => void startCheckout("premium")}
+                                      >
+                                        {isCheckoutLoading && checkoutTier === "premium" ? (
+                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : null}
+                                        Subscribe to Premium ($5/mo)
+                                      </Button>
+                                    </div>
                                 )}
                             </div>
                             {nextBillingDate && (
@@ -246,7 +325,7 @@ function ProfilePage() {
                         </div>
                     )}
                 </CardContent>
-                 {currentPlan !== "Free" && !isSubscriptionLoading && (
+                 {subscription && !isSubscriptionLoading && (
                     <CardFooter className="border-t px-6 py-4">
                         <Button onClick={onManageBilling} disabled={isPortalLoading} variant="outline">
                             {isPortalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}

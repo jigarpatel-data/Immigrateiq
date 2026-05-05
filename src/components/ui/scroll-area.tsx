@@ -9,12 +9,14 @@ import { cn } from "@/lib/utils"
 type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
   viewportRef?: React.RefObject<HTMLDivElement>;
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
+  /** Enables horizontal overflow on the viewport (Radix default is vertical-only). Use for wide tables with sticky headers. */
+  horizontalScrollbar?: boolean;
 };
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps
->(({ className, children, viewportRef, onScroll, ...props }, ref) => (
+>(({ className, children, viewportRef, onScroll, horizontalScrollbar, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn("relative overflow-hidden", className)}
@@ -28,6 +30,7 @@ const ScrollArea = React.forwardRef<
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
+    {horizontalScrollbar ? <ScrollBar orientation="horizontal" /> : null}
     <ScrollAreaPrimitive.Corner />
   </ScrollAreaPrimitive.Root>
 ))

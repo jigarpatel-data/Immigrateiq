@@ -4,6 +4,8 @@ service cloud.firestore {
     // The collection name should be `customers`, not `users`.
     match /customers/{uid} {
       allow read: if request.auth.uid == uid;
+      // Stripe extension + checkout: client may create/update own customer root doc (e.g. email) before checkout_sessions.
+      allow create, update: if request.auth.uid == uid;
 
       match /checkout_sessions/{id} {
         allow read, write: if request.auth.uid == uid;
@@ -32,8 +34,11 @@ service cloud.firestore {
       }
     }
 
-    match /products/{id} {
+    match /products/{productId} {
       allow read: if true;
+      // Bootstrap doc for Stripe extension checkout (see products/shipping_countries in extension docs).
+      allow create, update: if request.auth != null
+        && productId == 'shipping_countries';
 
       match /prices/{id} {
         allow read: if true;
