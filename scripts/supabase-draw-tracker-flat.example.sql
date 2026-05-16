@@ -33,4 +33,4 @@ left join lateral (
 -- alter view public.draw_tracker_flat set (security_invoker = true);
 -- (Then enable RLS on underlying tables or grant select on the view to anon.)
 
-comment on view public.draw_tracker_flat is 'Immigrateiq draw-tracker-2: one row per draw, columns match src/lib/supabase-draws.ts DbDrawRow.';
+comment on view public.draw_tracker_flat is 'Immigrateiq draw-tracker: one row per draw, columns match src/lib/supabase-draws.ts DbDrawRow.';

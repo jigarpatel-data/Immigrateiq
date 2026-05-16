@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { marked } from 'marked';
 import {
   Card,
@@ -86,7 +86,13 @@ export function DrawTracker2Client({
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
   const [isPanelOpen, setIsPanelOpen] = useState(false);
-  
+
+  /** Laptop (lg+): table default; phone/tablet (<lg): card default — matches `useIsMobile` breakpoint. */
+  useLayoutEffect(() => {
+    const laptop = window.matchMedia("(min-width: 1024px)").matches;
+    setViewMode(laptop ? "table" : "card");
+  }, []);
+
   const isMobile = useIsMobile();
   const viewportRef = useRef<HTMLDivElement>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -395,14 +401,14 @@ export function DrawTracker2Client({
                         {!isMobile && (
                           <div className="flex shrink-0 items-center gap-2 sm:ml-auto">
                             <Switch
-                              id="draw-tracker-2-table-layout"
+                              id="draw-tracker-table-layout"
                               checked={viewMode === 'table'}
                               onCheckedChange={(checked) =>
                                 setViewMode(checked ? 'table' : 'card')
                               }
                             />
                             <Label
-                              htmlFor="draw-tracker-2-table-layout"
+                              htmlFor="draw-tracker-table-layout"
                               className="cursor-pointer text-sm font-medium whitespace-nowrap leading-none"
                             >
                               Table

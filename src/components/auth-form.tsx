@@ -100,10 +100,13 @@ export function AuthForm() {
   }, [password]);
 
   useEffect(() => {
-    if (searchParams.get("tab") === "signup") {
-      setActiveTab("signup");
+    if (searchParams.get("tab") !== "signup") return;
+    if (!redirectToCheckout) {
+      router.replace("/#pricing");
+      return;
     }
-  }, [searchParams]);
+    setActiveTab("signup");
+  }, [searchParams, redirectToCheckout, router]);
 
   const checkoutBannerMessage = redirectToCheckout
     ? checkoutPlan === "basic"
@@ -113,7 +116,7 @@ export function AuthForm() {
 
   const tryCheckoutThenDashboard = async () => {
     if (searchParams.get("redirect_to") !== "checkout") {
-      router.push("/dashboard");
+      router.replace("/#pricing");
       return;
     }
     if (!app) {
@@ -122,7 +125,7 @@ export function AuthForm() {
         description: "Firebase is not configured.",
         variant: "destructive",
       });
-      router.push("/dashboard");
+      router.replace("/#pricing");
       return;
     }
     const priceId =
@@ -138,7 +141,7 @@ export function AuthForm() {
             ? "Add NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC (Stripe Price id) for Basic."
             : "Add NEXT_PUBLIC_STRIPE_PRICE_ID (Stripe Price id) for Premium.",
       });
-      router.push("/dashboard");
+      router.replace("/#pricing");
       return;
     }
     try {
@@ -151,8 +154,7 @@ export function AuthForm() {
         title: "Checkout failed",
         description: message,
       });
-      // Full navigation avoids a race where /dashboard renders before AuthProvider sees the new user and sends you back to /auth.
-      window.location.replace(`${window.location.origin}/dashboard`);
+      window.location.replace(`${window.location.origin}/#pricing`);
     }
   };
 
@@ -234,7 +236,17 @@ export function AuthForm() {
   return (
     <>
     <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (value === "signup" && !redirectToCheckout) {
+            router.replace("/#pricing");
+            return;
+          }
+          setActiveTab(value);
+        }}
+        className="w-full"
+      >
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="login">Login</TabsTrigger>
           <TabsTrigger value="signup">Sign Up</TabsTrigger>
@@ -387,14 +399,11 @@ export function AuthForm() {
       </Tabs>
       {!redirectToCheckout && (
         <p className="mt-4 text-center text-xs text-muted-foreground px-1 leading-relaxed">
-          To pay after sign up, use{" "}
+          Click{" "}
           <Link href="/#pricing" className="underline underline-offset-2 text-foreground">
             Pricing
           </Link>{" "}
-          and click <span className="text-foreground font-medium">Get Basic</span> or{" "}
-          <span className="text-foreground font-medium">Go Premium</span>. The address bar must include{" "}
-          <code className="text-[11px] bg-muted px-1 py-0.5 rounded">redirect_to=checkout</code> or you will only
-          create an account (no Stripe).
+          to see plans and subscribe.
         </p>
       )}
       <AlertDialogContent>

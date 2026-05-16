@@ -34,14 +34,13 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { Loader2, User, ExternalLink, ShieldCheck } from "lucide-react";
 import { withAuth, useAuth } from "@/hooks/use-auth";
 import { handleProfileUpdate } from "@/lib/auth";
 import { getCheckoutUrl, getPortalUrl } from "@/lib/stripe";
 import { db, app } from "@/lib/firebase";
 import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
-import { collection, query, where, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
+import { collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 const profileSchema = z.object({
   name: z.string().min(1, "Name is required."),
   email: z.string().email("Invalid email address.").optional(),
@@ -49,8 +48,13 @@ const profileSchema = z.object({
 
 type Subscription = {
     status: 'active' | 'trialing' | 'past_due' | 'canceled';
-    plan: string;
-    current_period_end: Timestamp;
+    current_period_end?: Timestamp | { seconds: number; nanoseconds: number } | number;
+    price?: { id?: string; unit_amount?: number; nickname?: string; product?: string };
+    prices?: Array<{ id?: string; unit_amount?: number; nickname?: string; product?: string }>;
+    items?: Array<{ price?: { id?: string; unit_amount?: number; nickname?: string; product?: string } }>;
+    product?: { name?: string } | string;
+    role?: string;
+    [key: string]: unknown;
 };
 
 type Payment = {
@@ -59,6 +63,61 @@ type Payment = {
     amount: number;
     status: string;
 };
+
+function inferPlanTier(subscription: Subscription | null): "basic" | "premium" | null {
+  if (!subscription) return null;
+
+  const basicPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC?.trim();
+  const premiumPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim();
+
+  const candidateStrings: string[] = [];
+  const candidateAmounts: number[] = [];
+  const pushPrice = (p: { id?: string; unit_amount?: number; nickname?: string; product?: string } | undefined) => {
+    if (!p) return;
+    if (p.id) candidateStrings.push(p.id);
+    if (p.nickname) candidateStrings.push(p.nickname);
+    if (p.product) candidateStrings.push(p.product);
+    if (typeof p.unit_amount === "number") candidateAmounts.push(p.unit_amount);
+  };
+
+  if (typeof subscription.role === "string") candidateStrings.push(subscription.role);
+  if (typeof subscription.product === "string") candidateStrings.push(subscription.product);
+  if (subscription.product && typeof subscription.product === "object" && "name" in subscription.product) {
+    const name = (subscription.product as { name?: unknown }).name;
+    if (typeof name === "string") candidateStrings.push(name);
+  }
+  pushPrice(subscription.price);
+  subscription.prices?.forEach(pushPrice);
+  subscription.items?.forEach((item) => pushPrice(item?.price));
+
+  const normalized = candidateStrings.join(" ").toLowerCase();
+
+  if (premiumPriceId && normalized.includes(premiumPriceId.toLowerCase())) return "premium";
+  if (basicPriceId && normalized.includes(basicPriceId.toLowerCase())) return "basic";
+  if (normalized.includes("premium")) return "premium";
+  if (normalized.includes("basic")) return "basic";
+  if (candidateAmounts.includes(500)) return "premium";
+  if (candidateAmounts.includes(100)) return "basic";
+
+  return null;
+}
+
+function inferPlanTierFromCheckoutData(
+  planTier: string | null,
+  priceId: string | null
+): "basic" | "premium" | null {
+  const normalizedTier = planTier?.trim().toLowerCase();
+  if (normalizedTier === "basic" || normalizedTier === "premium") {
+    return normalizedTier;
+  }
+  if (!priceId) return null;
+  const basicPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC?.trim();
+  const premiumPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim();
+  const normalized = priceId.toLowerCase();
+  if (premiumPriceId && normalized === premiumPriceId.toLowerCase()) return "premium";
+  if (basicPriceId && normalized === basicPriceId.toLowerCase()) return "basic";
+  return null;
+}
 
 
 function ProfilePage() {
@@ -69,6 +128,11 @@ function ProfilePage() {
   const [isPortalLoading, setIsPortalLoading] = useState(false);
   const { user } = useAuth();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [lastCheckoutPlanTier, setLastCheckoutPlanTier] = useState<string | null>(null);
+  const [lastCheckoutPriceId, setLastCheckoutPriceId] = useState<string | null>(null);
+  const [lastCheckoutCreatedMs, setLastCheckoutCreatedMs] = useState<number | null>(null);
+  const [lastCheckoutSessionId, setLastCheckoutSessionId] = useState<string | null>(null);
+  const [lastCheckoutError, setLastCheckoutError] = useState<string | null>(null);
   const [isSubscriptionLoading, setIsSubscriptionLoading] = useState(true);
   
   const profileForm = useForm<z.infer<typeof profileSchema>>({
@@ -88,6 +152,7 @@ function ProfilePage() {
       
       const subscriptionsRef = collection(db, 'customers', user.uid, 'subscriptions');
       const q = query(subscriptionsRef, where("status", "in", ["trialing", "active"]));
+      const checkoutSessionsRef = collection(db, "customers", user.uid, "checkout_sessions");
 
       const unsubscribeSub = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
@@ -103,8 +168,70 @@ function ProfilePage() {
         setIsSubscriptionLoading(false);
       });
 
+      const unsubscribeCheckoutSessions = onSnapshot(
+        checkoutSessionsRef,
+        (snapshot) => {
+          const toMillis = (value: unknown): number => {
+            if (typeof value === "number") return value * 1000;
+            if (value && typeof value === "object" && "seconds" in value) {
+              const seconds = (value as { seconds?: unknown }).seconds;
+              if (typeof seconds === "number") return seconds * 1000;
+            }
+            return 0;
+          };
+
+          let latestPlanTier: string | null = null;
+          let latestPriceId: string | null = null;
+          let latestSessionId: string | null = null;
+          let latestError: string | null = null;
+          let latestCreatedMs = -1;
+          snapshot.forEach((d) => {
+            const data = d.data() as {
+              plan_tier?: unknown;
+              price?: unknown;
+              sessionId?: unknown;
+              error?: unknown;
+              created?: unknown;
+              createdAt?: unknown;
+              timestamp?: unknown;
+            };
+            const planTier = typeof data.plan_tier === "string" ? data.plan_tier : null;
+            const price = typeof data.price === "string" ? data.price : null;
+            const sessionId = typeof data.sessionId === "string" ? data.sessionId : null;
+            const error =
+              typeof data.error === "string"
+                ? data.error
+                : data.error && typeof data.error === "object" && "message" in (data.error as object)
+                  ? String((data.error as { message?: unknown }).message ?? "")
+                  : null;
+            const createdMs = Math.max(
+              toMillis(data.created),
+              toMillis(data.createdAt),
+              toMillis(data.timestamp)
+            );
+            if (createdMs >= latestCreatedMs) {
+              latestCreatedMs = createdMs;
+              latestPlanTier = planTier;
+              latestPriceId = price;
+              latestSessionId = sessionId;
+              latestError = error;
+            }
+          });
+          setLastCheckoutPlanTier(latestPlanTier);
+          setLastCheckoutPriceId(latestPriceId);
+          setLastCheckoutCreatedMs(latestCreatedMs > 0 ? latestCreatedMs : null);
+          setLastCheckoutSessionId(latestSessionId);
+          setLastCheckoutError(latestError && latestError.trim().length ? latestError : null);
+        },
+        (error) => {
+          console.error("Error fetching checkout sessions:", error);
+          notifyFirestoreListenerError("profile:checkout_sessions", error);
+        }
+      );
+
       return () => {
         unsubscribeSub();
+        unsubscribeCheckoutSessions();
       };
     }
   }, [user, profileForm]);
@@ -199,12 +326,39 @@ function ProfilePage() {
     return null;
   }
 
+  const currentTier =
+    inferPlanTier(subscription) ??
+    inferPlanTierFromCheckoutData(lastCheckoutPlanTier, lastCheckoutPriceId);
+
+  const isRecentCheckoutAttempt =
+    lastCheckoutCreatedMs != null && Date.now() - lastCheckoutCreatedMs < 10 * 60 * 1000;
+  const isCheckoutProcessing =
+    !subscription &&
+    isRecentCheckoutAttempt &&
+    !!lastCheckoutSessionId &&
+    !lastCheckoutError &&
+    currentTier != null;
+
   const currentPlanText = subscription
-    ? "Premium ($5)"
-    : "No active subscription";
-  const nextBillingDate = subscription?.current_period_end 
-    ? new Date(subscription.current_period_end.seconds * 1000).toLocaleDateString()
-    : null;
+    ? currentTier === "basic"
+      ? "Basic ($1/mo)"
+      : currentTier === "premium"
+        ? "Premium ($5/mo)"
+        : "Active subscription"
+    : isCheckoutProcessing
+      ? currentTier === "basic"
+        ? "Basic ($1/mo) — processing payment…"
+        : "Premium ($5/mo) — processing payment…"
+      : "No active subscription";
+  const nextBillingDate = (() => {
+    const v = subscription?.current_period_end;
+    if (!v) return null;
+    if (typeof v === "number") return new Date(v * 1000).toLocaleDateString();
+    if ("seconds" in v && typeof v.seconds === "number") {
+      return new Date(v.seconds * 1000).toLocaleDateString();
+    }
+    return null;
+  })();
 
   return (
     <div className="space-y-6">
@@ -280,28 +434,9 @@ function ProfilePage() {
                                 <div>
                                     <p className="font-semibold">Current Plan</p>
                                     <p className="text-muted-foreground">{currentPlanText}</p>
-                                    {!subscription && (
-                                      <p className="text-sm text-muted-foreground mt-1">
-                                        Subscribe below or view all options on{" "}
-                                        <Link href="/#pricing" className="underline text-foreground">
-                                          Plans
-                                        </Link>
-                                        .
-                                      </p>
-                                    )}
                                 </div>
                                 {!subscription && (
                                     <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                                      <Button
-                                        variant="secondary"
-                                        disabled={isCheckoutLoading}
-                                        onClick={() => void startCheckout("basic")}
-                                      >
-                                        {isCheckoutLoading && checkoutTier === "basic" ? (
-                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        ) : null}
-                                        Subscribe to Basic ($1/mo)
-                                      </Button>
                                       <Button
                                         disabled={isCheckoutLoading}
                                         onClick={() => void startCheckout("premium")}
@@ -312,6 +447,19 @@ function ProfilePage() {
                                         Subscribe to Premium ($5/mo)
                                       </Button>
                                     </div>
+                                )}
+                                {subscription && currentTier === "basic" && (
+                                  <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                                    <Button
+                                      disabled={isPortalLoading}
+                                      onClick={() => void onManageBilling()}
+                                    >
+                                      {isPortalLoading ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                      ) : null}
+                                      Upgrade to Premium
+                                    </Button>
+                                  </div>
                                 )}
                             </div>
                             {nextBillingDate && (

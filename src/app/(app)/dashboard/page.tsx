@@ -152,8 +152,8 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {dashboardPrefs.showCurrentCrs && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+          <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="min-w-0 flex-1 text-sm font-medium leading-snug break-words">
               Current CRS Score
             </CardTitle>
             <Target className="h-4 w-4 text-muted-foreground" />
@@ -173,7 +173,10 @@ export default function DashboardPage() {
                     : "Saved to profile"}
                 </p>
                 <Link href="/crs-calculator">
-                  <Button variant="link" className="h-auto p-0 text-xs mt-1">
+                  <Button
+                    variant="link"
+                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
+                  >
                     Recalculate
                   </Button>
                 </Link>
@@ -183,7 +186,10 @@ export default function DashboardPage() {
                 <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">No score saved yet</p>
                 <Link href="/crs-calculator">
-                  <Button variant="link" className="h-auto p-0 text-xs mt-1">
+                  <Button
+                    variant="link"
+                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
+                  >
                     <Calculator className="h-3 w-3 mr-1 inline" />
                     Calculate CRS Score
                   </Button>
@@ -216,7 +222,10 @@ export default function DashboardPage() {
                     : "From Advanced section"}
                 </p>
                 <Link href="/crs-calculator">
-                  <Button variant="link" className="h-auto p-0 text-xs mt-1">
+                  <Button
+                    variant="link"
+                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
+                  >
                     Update hypothetical
                   </Button>
                 </Link>
@@ -226,7 +235,10 @@ export default function DashboardPage() {
                 <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">No hypothetical score saved</p>
                 <Link href="/crs-calculator">
-                  <Button variant="link" className="h-auto p-0 text-xs mt-1">
+                  <Button
+                    variant="link"
+                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
+                  >
                     <Calculator className="h-3 w-3 mr-1 inline" />
                     Try Advanced: Score variation
                   </Button>

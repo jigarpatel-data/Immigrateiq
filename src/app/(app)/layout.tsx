@@ -42,12 +42,10 @@ import { useToast } from "@/hooks/use-toast";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/draw-tracker", icon: GanttChart, label: "Draw Tracker" },
-  { href: "/draw-tracker-2", icon: GanttChart, label: "Draw Tracker (Supabase)" },
   { href: "/program-tracker", icon: ClipboardList, label: "Program Tracker" },
   { href: "/score-calculator", icon: Calculator, label: "Score Calculator" },
   { href: "/chatbot", icon: Bot, label: "AI Assistant" },
   { href: "/faq", icon: HelpCircle, label: "FAQ" },
-  { href: "/#pricing", icon: CreditCard, label: "Plans" },
   { href: "/profile", icon: User, label: "Profile", hidden: true },
 ];
 
@@ -67,7 +65,6 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
 
   const visibleNavItems = user ? navItems.filter(item => !item.hidden) : [];
 
-  // This inner component is necessary to use the useSidebar hook
   const SidebarLayout = ({ children: mainContent }: { children: React.ReactNode }) => {
     const pathname = usePathname();
     const { setOpenMobile } = useSidebar();
@@ -100,15 +97,13 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
 
     const isEmailVerified = user?.emailVerified ?? false;
 
-
     return (
       <>
         <Sidebar collapsible="icon">
-          <SidebarHeader className="h-14 flex items-center p-0 border-b group-data-[collapsible=icon]:justify-center">
+          <SidebarHeader className="h-14 flex items-center p-0 border-b border-sidebar-border group-data-[collapsible=icon]:justify-center">
              <div className="flex items-center justify-between w-full h-full px-4 group-data-[collapsible=icon]:justify-center">
                 <Link href="/dashboard" className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
-                   
-                   <span className="font-bold text-lg">Immigrateiq</span>
+                   <span className="font-bold text-lg tracking-tight">Immigrateiq</span>
                 </Link>
                 <SidebarTrigger>
                   <PanelLeft />
@@ -123,8 +118,9 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                     <SidebarMenuButton
                       isActive={isRouteActive(pathname, item.href)}
                       tooltip={{ children: item.label }}
+                      className="h-10 text-sm font-medium"
                     >
-                      <item.icon />
+                      <item.icon className="h-4 w-4" />
                       <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
                     </SidebarMenuButton>
                   </Link>
@@ -135,7 +131,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
           <SidebarFooter>
               {user && !isEmailVerified && (
                   <div className="p-2 group-data-[collapsible=icon]:p-1">
-                      <div className="bg-yellow-100 dark:bg-yellow-900/50 border-l-4 border-yellow-500 text-yellow-800 dark:text-yellow-300 p-3 rounded-md">
+                      <div className="bg-yellow-100 dark:bg-yellow-900/50 border-l-4 border-yellow-500 text-yellow-800 dark:text-yellow-300 p-3 rounded-xl">
                           <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
                               <MailWarning className="h-5 w-5 shrink-0" />
                               <div className="text-xs group-data-[collapsible=icon]:hidden">
@@ -149,18 +145,18 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
               {user ? (
                 <div className="w-full flex flex-col gap-2 p-2">
                    <Link href="/profile" onClick={handleLinkClick} className="w-full">
-                      <div className="flex items-center justify-start group-data-[collapsible=icon]:justify-center gap-2 w-full p-2 hover:bg-sidebar-accent rounded-md">
+                      <div className="flex min-w-0 items-center justify-start group-data-[collapsible=icon]:justify-center gap-2 w-full p-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground rounded-xl transition-colors">
                           <Avatar className="h-8 w-8">
                             <AvatarFallback>
                                 <User className="h-5 w-5" />
                             </AvatarFallback>
                           </Avatar>
-                          <div className="text-left group-data-[collapsible=icon]:hidden">
-                          <p className="font-medium text-sm truncate">{user.displayName ?? user.email}</p>
+                          <div className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
+                            <p className="font-medium text-sm truncate">{user.displayName ?? user.email}</p>
                           </div>
                       </div>
                     </Link>
-                    <Button variant="ghost" onClick={onSignOut} className="w-full justify-start group-data-[collapsible=icon]:justify-center text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                    <Button variant="ghost" onClick={onSignOut} className="w-full justify-start group-data-[collapsible=icon]:justify-center text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground rounded-xl">
                       <LogOut className="h-4 w-4 mr-2 group-data-[collapsible=icon]:mr-0"/>
                       <span className="group-data-[collapsible=icon]:hidden">Logout</span>
                     </Button>
@@ -168,15 +164,15 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
               ) : (
                  <div className="w-full flex flex-col gap-2 p-2">
                   <Link href="/auth">
-                    <Button className="w-full bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/80">Sign In</Button>
+                    <Button variant="accent" className="w-full rounded-full">Sign In</Button>
                   </Link>
                 </div>
               )}
             </SidebarFooter>
         </Sidebar>
         <SidebarInset className="flex flex-col min-h-screen">
-          {/* Unified Header for Mobile and Desktop */}
-          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
+          {/* Frosted-glass sticky header */}
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 header-glass px-4 sm:px-6">
               <div className="flex items-center gap-2">
                   <SidebarTrigger className="lg:hidden">
                     <Menu />
@@ -184,23 +180,23 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                   {showBackToScoreCalculator && (
                     <Link
                       href="/score-calculator"
-                      className="flex items-center justify-center rounded-md p-1.5 hover:bg-accent hover:text-accent-foreground transition-colors"
+                      className="flex items-center justify-center rounded-xl p-1.5 hover:bg-accent/10 hover:text-accent transition-colors"
                       aria-label="Back to Score Calculator"
                     >
                       <ArrowLeft className="h-5 w-5" />
                     </Link>
                   )}
-                  <h1 className="text-lg font-semibold flex items-center gap-2">
-                    {HeaderIcon && <HeaderIcon className="h-5 w-5" />}
+                  <h1 className="text-base font-semibold flex items-center gap-2 tracking-tight">
+                    {HeaderIcon && <HeaderIcon className="h-4 w-4 text-accent" />}
                     {pageTitle}
                   </h1>
               </div>
                {user && (
                 <div className="flex items-center gap-4">
                   <Link href="/profile">
-                      <Avatar className="h-8 w-8">
+                      <Avatar className="h-8 w-8 ring-2 ring-border/60 hover:ring-accent/50 transition-all">
                           <AvatarFallback>
-                            <User className="h-5 w-5" />
+                            <User className="h-4 w-4" />
                           </AvatarFallback>
                       </Avatar>
                    </Link>

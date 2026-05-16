@@ -114,22 +114,6 @@ export async function saveHypotheticalCrsScore(
   }
 }
 
-export async function getCrsScore(
-  userId: string
-): Promise<{ data: CrsScoreDocument | null; error: string | null }> {
-  if (!db) return { data: null, error: "Database not configured" };
-
-  try {
-    const docRef = doc(db, "customers", userId, "crsScore", CRS_DOC_ID_CURRENT);
-    const snapshot = await getDoc(docRef);
-    if (!snapshot.exists()) return { data: null, error: null };
-    return { data: snapshot.data() as CrsScoreDocument, error: null };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to load CRS score";
-    return { data: null, error: message };
-  }
-}
-
 export function subscribeCrsScore(
   userId: string,
   callback: (data: CrsScoreDocument | null) => void

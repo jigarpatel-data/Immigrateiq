@@ -22,8 +22,9 @@ import {
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
+/** Expanded rail: was 16rem; −15% ≈ 13.6rem (~218px at 16px root). */
+const SIDEBAR_WIDTH = "13.6rem"
+const SIDEBAR_WIDTH_MOBILE = "15.3rem"
 const SIDEBAR_WIDTH_ICON = "4rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 

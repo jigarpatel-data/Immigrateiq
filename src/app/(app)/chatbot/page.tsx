@@ -2,7 +2,7 @@
 "use client";
 
 import { ChatInterface } from "@/components/chat-interface";
-import { NocFinder } from "@/components/noc-finder";
+import NocChat from "@/components/noc/NocChat";
 import { PremiumContent } from "@/components/premium-content";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { withAuth } from "@/hooks/use-auth";
@@ -26,8 +26,8 @@ function ChatbotPage() {
           <TabsContent value="chatbot" className="flex-1 mt-4">
             <ChatInterface />
           </TabsContent>
-          <TabsContent value="noc-finder" className="flex-1 mt-4">
-            <NocFinder />
+          <TabsContent value="noc-finder" className="mt-4 flex w-full min-w-0 flex-1 flex-col">
+            <NocChat />
           </TabsContent>
         </Tabs>
       </div>

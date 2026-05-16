@@ -101,10 +101,10 @@ export function ChatInterface() {
                 )}
                 <div
                   className={cn(
-                    "max-w-md rounded-lg px-4 py-3 text-sm",
+                    "max-w-md rounded-xl px-4 py-3 text-sm leading-relaxed",
                     message.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-secondary-foreground"
+                      ? "bg-accent text-accent-foreground"
+                      : "bg-secondary text-foreground"
                   )}
                 >
                   {message.content.split('\n').map((line, i) => <p key={i}>{line}</p>)}
@@ -125,7 +125,7 @@ export function ChatInterface() {
                       <Bot className="h-5 w-5 text-secondary-foreground" />
                     </AvatarFallback>
                 </Avatar>
-                <div className="max-w-md rounded-lg px-4 py-3 text-sm bg-muted flex items-center">
+                <div className="max-w-md rounded-xl px-4 py-3 text-sm bg-secondary text-foreground flex items-center">
                   <Loader2 className="h-5 w-5 animate-spin" />
                 </div>
               </div>

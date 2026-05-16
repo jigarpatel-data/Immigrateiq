@@ -16,6 +16,14 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 /** If the Stripe extension never writes `url`/`error`, the UI would spin forever without a cap. */
 const CHECKOUT_SESSION_TIMEOUT_MS = 120_000;
 
+function inferPlanTierFromPriceId(priceId: string): "basic" | "premium" | null {
+  const basicPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC?.trim();
+  const premiumPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim();
+  if (basicPriceId && priceId === basicPriceId) return "basic";
+  if (premiumPriceId && priceId === premiumPriceId) return "premium";
+  return null;
+}
+
 function isPrivateLanHost(hostname: string): boolean {
   const h = hostname.toLowerCase();
   if (h === "localhost" || h === "127.0.0.1") return false;
@@ -81,6 +89,17 @@ export const getCheckoutUrl = async (
     { merge: true }
   );
 
+  // Persist selected plan tier as soon as checkout starts.
+  // Access is still enforced by active/trialing subscription status elsewhere.
+  const selectedPlanTier = inferPlanTierFromPriceId(priceId);
+  if (selectedPlanTier) {
+    await setDoc(
+      doc(db, "customers", userId),
+      { plan_tier: selectedPlanTier },
+      { merge: true }
+    );
+  }
+
   // Stripe extension passes shipping_address_collection to Stripe; empty allowed_countries breaks
   // session creation. Ensure products/shipping_countries exists + request collection on the session.
   try {
@@ -112,6 +131,7 @@ export const getCheckoutUrl = async (
   const docRef = await addDoc(checkoutSessionRef, {
     mode: "subscription",
     price: priceId,
+    plan_tier: selectedPlanTier,
     collect_shipping_address: true,
     billing_address_collection: "auto",
     success_url: `${checkoutOrigin}/dashboard`,
@@ -183,6 +203,8 @@ export const getPortalUrl = async (app: FirebaseApp): Promise<string> => {
 
   if (!user) throw new Error("User is not authenticated.");
 
+  const returnOrigin = resolveCheckoutOrigin();
+
   let dataWithUrl: any;
   try {
     const functions = getFunctions(app, "us-central1");
@@ -192,7 +214,7 @@ export const getPortalUrl = async (app: FirebaseApp): Promise<string> => {
       "ext-firestore-stripe-payments-createPortalLink"
     );
     const { data } = await functionRef({
-      returnUrl: `${window.location.origin}/profile`,
+      returnUrl: `${returnOrigin}/profile`,
     });
 
     dataWithUrl = data as { url: string };

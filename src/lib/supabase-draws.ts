@@ -116,7 +116,7 @@ function dbColumnForFilter(column: "province" | "category"): "program_name" | "c
  * draw_id, draw_date, stream_id, score, total_draw_invitations, tie_breaking_time, rank_needed,
  * details, category, program_name, occupation, noc_code, teer_category
  *
- * Join your real tables in SQL as `draw_tracker_flat` (see `scripts/supabase-draw-tracker-flat.example.sql`).
+ * Join your real tables in SQL as `draw_tracker_flat` (see `scripts/supabase-draw-tracker-flat.example.sql`). Used by `/draw-tracker`.
  */
 export async function getSupabaseDraws(
   offset?: string,

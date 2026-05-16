@@ -1,31 +1,29 @@
-
-import { getAirtableDraws, getUniqueFieldValues } from '@/lib/airtable';
-import { DrawTrackerClient } from '@/components/draw-tracker-client';
+import {
+  getSupabaseDraws,
+  getSupabaseDistinctCategories,
+  getSupabaseDistinctProgramNames,
+} from "@/lib/supabase-draws";
+import { DrawTracker2Client } from "@/components/draw-tracker-2-client";
 
 async function DrawTrackerPage() {
-  // Fetch initial data on the server
-  const [initialDrawsResult, provincesResult, categoriesResult] = await Promise.all([
-    getAirtableDraws(),
-    getUniqueFieldValues('Province'),
-    getUniqueFieldValues('Category')
+  const [initialDrawsResult, programNamesResult, categoriesResult] = await Promise.all([
+    getSupabaseDraws(),
+    getSupabaseDistinctProgramNames(),
+    getSupabaseDistinctCategories(),
   ]);
 
-  const initialDraws = initialDrawsResult.draws?.map(d => ({ ...d.fields, id: d.id })) ?? [];
+  const initialDraws = initialDrawsResult.draws?.map((d) => ({ ...d.fields, id: d.id })) ?? [];
   const initialOffset = initialDrawsResult.offset;
   const initialError = initialDrawsResult.error;
 
-  const provinceOptions = provincesResult.values ? ['All', ...provincesResult.values] : ['All'];
-  const categoryOptions = categoriesResult.values ? ['All', ...categoriesResult.values] : ['All'];
-  const filterOptionsError = provincesResult.error || categoriesResult.error;
-
   return (
-      <DrawTrackerClient
-        initialDraws={initialDraws}
-        initialOffset={initialOffset}
-        initialError={initialError || filterOptionsError}
-        provinceOptions={provinceOptions}
-        categoryOptions={categoryOptions}
-      />
+    <DrawTracker2Client
+      initialDraws={initialDraws}
+      initialOffset={initialOffset}
+      initialError={initialError}
+      programNameOptions={programNamesResult.values ?? []}
+      categoryOptions={categoriesResult.values ?? []}
+    />
   );
 }
 
