@@ -7,8 +7,9 @@ buildConfig:
 
 # Map env var names to Secret Manager secret names (values live in Secret Manager only).
 # NEXT_PUBLIC_* must be available at BUILD so Next.js inlines them into the client bundle.
-# Grant access once: firebase apphosting:secrets:grantaccess SECRET_NAME
+# Grant access once per secret: firebase apphosting:secrets:grantaccess SECRET_NAME
 env:
+  # Firebase (client)
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     secret: NEXT_PUBLIC_FIREBASE_API_KEY
     availability: [BUILD, RUNTIME]
@@ -27,6 +28,22 @@ env:
   - variable: NEXT_PUBLIC_FIREBASE_APP_ID
     secret: NEXT_PUBLIC_FIREBASE_APP_ID
     availability: [BUILD, RUNTIME]
+
+  # Supabase / Stripe (client — required at BUILD)
+  - variable: NEXT_PUBLIC_SUPABASE_URL
+    secret: NEXT_PUBLIC_SUPABASE_URL
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_STRIPE_PRICE_ID
+    secret: NEXT_PUBLIC_STRIPE_PRICE_ID
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC
+    secret: NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_STRIPE_CHECKOUT_ORIGIN
+    secret: NEXT_PUBLIC_STRIPE_CHECKOUT_ORIGIN
+    availability: [BUILD, RUNTIME]
+
+  # Airtable
   - variable: AIRTABLE_API_KEY
     secret: AIRTABLE_API_KEY
     availability: [BUILD, RUNTIME]
@@ -37,7 +54,40 @@ env:
     secret: AIRTABLE_TABLE_NAME
     availability: [BUILD, RUNTIME]
 
+  # Server-only (RUNTIME — not needed for next build, but required when app runs)
+  - variable: STRIPE_SECRET_KEY
+    secret: STRIPE_SECRET_KEY
+    availability: [RUNTIME]
+  - variable: STRIPE_WEBHOOK_SECRET
+    secret: STRIPE_WEBHOOK_SECRET
+    availability: [RUNTIME]
+  - variable: OPENAI_API_KEY
+    secret: OPENAI_API_KEY
+    availability: [RUNTIME]
+  - variable: ANTHROPIC_API_KEY
+    secret: ANTHROPIC_API_KEY
+    availability: [RUNTIME]
+  - variable: SUPABASE_SERVICE_ROLE_KEY
+    secret: SUPABASE_SERVICE_ROLE_KEY
+    availability: [RUNTIME]
+  - variable: SUPABASE_ANON_KEY
+    secret: SUPABASE_ANON_KEY
+    availability: [RUNTIME]
+  - variable: SUPABASE_DRAWS_TABLE
+    secret: SUPABASE_DRAWS_TABLE
+    availability: [RUNTIME]
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+    availability: [RUNTIME]
+  - variable: PINECONE_API_KEY
+    secret: PINECONE_API_KEY
+    availability: [RUNTIME]
+  - variable: PINECONE_INDEX_NAME
+    secret: PINECONE_INDEX_NAME
+    availability: [RUNTIME]
+  - variable: PINECONE_HOST_URL
+    secret: PINECONE_HOST_URL
+    availability: [RUNTIME]
+
 runConfig:
-  # Increase this value if you'd like to automatically spin up
-  # more instances in response to increased traffic.
   maxInstances: 1
