@@ -4,6 +4,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { AuthProvider } from '@/hooks/use-auth';
 import { FirestoreListenerErrorToast } from "@/components/firestore-listener-error-toast";
+import "@/lib/env";
 
 export const metadata: Metadata = {
   title: 'Immigrateiq',

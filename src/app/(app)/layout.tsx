@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { handleSignOut, resendVerificationEmail } from "@/lib/auth";
+import { clearSessionCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
@@ -46,7 +47,7 @@ const navItems = [
   { href: "/score-calculator", icon: Calculator, label: "Score Calculator" },
   { href: "/chatbot", icon: Bot, label: "AI Assistant" },
   { href: "/faq", icon: HelpCircle, label: "FAQ" },
-  { href: "/profile", icon: User, label: "Profile", hidden: true },
+  { href: "/profile", icon: User, label: "Profile" },
 ];
 
 function isRouteActive(pathname: string, href: string): boolean {
@@ -59,6 +60,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   const onSignOut = async () => {
+    await clearSessionCookie();
     await handleSignOut();
     router.push('/auth');
   }

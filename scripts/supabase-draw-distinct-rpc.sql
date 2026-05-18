@@ -1,0 +1,32 @@
+-- Distinct filter values in one round-trip per column (replaces client-side full-table scans).
+-- Run in Supabase SQL Editor. If your draws view is not `draw_table_enriched_v`, replace it below
+-- or duplicate these functions for your view name (must match SUPABASE_DRAWS_TABLE without schema).
+
+CREATE OR REPLACE FUNCTION public.get_draw_distinct_program_names()
+RETURNS TABLE (program_name text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT DISTINCT btrim(program_name::text) AS program_name
+  FROM public.draw_table_enriched_v
+  WHERE program_name IS NOT NULL AND btrim(program_name::text) <> ''
+  ORDER BY 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_draw_distinct_categories()
+RETURNS TABLE (category text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT DISTINCT btrim(category::text) AS category
+  FROM public.draw_table_enriched_v
+  WHERE category IS NOT NULL AND btrim(category::text) <> ''
+  ORDER BY 1;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_draw_distinct_program_names() TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_draw_distinct_categories() TO anon, authenticated, service_role;

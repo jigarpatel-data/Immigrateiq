@@ -99,6 +99,18 @@ export async function handleGoogleSignIn(): Promise<AuthResult> {
 export async function handleSignOut(): Promise<{error: string | null}> {
     if (!auth) return { error: null };
     try {
+        const uid = auth.currentUser?.uid;
+        if (uid) {
+            const { clearNocChatMessages } = await import("@/lib/noc-chat-storage");
+            const { clearDashboardStash } = await import("@/lib/dashboard-stash");
+            clearNocChatMessages(uid);
+            clearDashboardStash(uid);
+        } else {
+            const { clearAllNocChatSessionCaches } = await import("@/lib/noc-chat-storage");
+            const { clearAllDashboardSessionCaches } = await import("@/lib/dashboard-stash");
+            clearAllNocChatSessionCaches();
+            clearAllDashboardSessionCaches();
+        }
         await firebaseSignOut(auth);
         return { error: null };
     } catch (error: unknown) {

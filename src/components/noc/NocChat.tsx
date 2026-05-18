@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Check, FileText, Leaf, Loader2 } from "lucide-react";
 import { NocResultCard } from "@/components/noc/NocResultCard";
@@ -17,6 +17,8 @@ import type {
   NocRedirectResult,
 } from "@/components/noc/types";
 import { cn } from "@/lib/utils";
+import { hydrateNocChatMessages, saveNocChatMessages } from "@/lib/noc-chat-storage";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function newChatMessageId(): string {
   const c = globalThis.crypto;
@@ -155,8 +157,34 @@ function NocReasoningPanel({ activeIndex }: { activeIndex: number }) {
   );
 }
 
-export default function NocChat() {
+function NocChatHistorySkeleton() {
+  return (
+    <div className="flex min-h-[240px] flex-col gap-4" aria-busy="true" aria-label="Loading conversation">
+      <NocChatSkeletonRow align="end" />
+      <NocChatSkeletonRow align="start" tall />
+      <NocChatSkeletonRow align="end" />
+    </div>
+  );
+}
+
+function NocChatSkeletonRow({ align, tall }: { align: "start" | "end"; tall?: boolean }) {
+  return (
+    <div className={cn("flex gap-2", align === "end" && "flex-row-reverse")}>
+      <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+      <Skeleton className={cn("rounded-xl", tall ? "h-32 w-full max-w-md" : "h-12 w-48 sm:w-64")} />
+    </div>
+  );
+}
+
+export default function NocChat({
+  userId,
+  authLoading = false,
+}: {
+  userId: string;
+  authLoading?: boolean;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [storageHydrated, setStorageHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [reasoningStepIndex, setReasoningStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +196,25 @@ export default function NocChat() {
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  useLayoutEffect(() => {
+    if (authLoading) return;
+    if (!userId) {
+      setMessages([]);
+      messagesRef.current = [];
+      setStorageHydrated(true);
+      return;
+    }
+    const loaded = hydrateNocChatMessages(userId);
+    setMessages(loaded);
+    messagesRef.current = loaded;
+    setStorageHydrated(true);
+  }, [userId, authLoading]);
+
+  useEffect(() => {
+    if (!storageHydrated || !userId) return;
+    saveNocChatMessages(messages, userId);
+  }, [messages, storageHydrated, userId]);
 
   const {
     register,
@@ -477,7 +524,9 @@ export default function NocChat() {
       </header>
 
       <div className="px-3 py-4 sm:px-4">
-        {messages.length === 0 ? (
+        {authLoading || !storageHydrated ? (
+          <NocChatHistorySkeleton />
+        ) : messages.length === 0 ? (
           <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
             <FileText className="h-14 w-14 text-accent/40" aria-hidden />
             <div>

@@ -32,6 +32,7 @@ import { CustomGoogleIcon } from "@/components/icons";
 import { Loader2, Info, Eye, EyeOff, CheckCircle, GraduationCap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { handleSignIn, handleSignUp, handleGoogleSignIn, handlePasswordReset } from "@/lib/auth";
+import { setSessionCookie } from "@/lib/session";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -170,7 +171,10 @@ export function AuthForm() {
         });
         return;
       }
-      if (user) await tryCheckoutThenDashboard();
+      if (user) {
+        await setSessionCookie();
+        await tryCheckoutThenDashboard();
+      }
     } finally {
       setLoading(false);
     }
@@ -188,7 +192,10 @@ export function AuthForm() {
         });
         return;
       }
-      if (user) await tryCheckoutThenDashboard();
+      if (user) {
+        await setSessionCookie();
+        await tryCheckoutThenDashboard();
+      }
     } finally {
       setLoading(false);
     }
@@ -227,7 +234,10 @@ export function AuthForm() {
         });
         return;
       }
-      if (user) await tryCheckoutThenDashboard();
+      if (user) {
+        await setSessionCookie();
+        await tryCheckoutThenDashboard();
+      }
     } finally {
       setLoading(false);
     }

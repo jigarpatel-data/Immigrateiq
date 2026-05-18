@@ -1,15 +1,21 @@
 "use server";
 
+import { unstable_cache } from "next/cache";
 import type { Draw } from "@/lib/draw-types";
 import { getSupabaseConfigError, getSupabaseServerClient } from "@/lib/supabase/server-client";
 
 const PAGE_SIZE = 1000;
 
+/** Filter dropdown metadata changes rarely — cache on the server between navigations. */
+const DRAW_FILTER_REVALIDATE_SEC = 600;
+
+/** First page of unfiltered draws — balance freshness vs repeat navigation speed. */
+const DRAW_FIRST_PAGE_REVALIDATE_SEC = 60;
+
 /** Table or view name exposed in PostgREST (often `public.your_view`). */
 function drawsSource(): string | null {
   const raw = process.env.SUPABASE_DRAWS_TABLE?.trim();
   if (!raw) return "draw_table_enriched_v";
-  // Support env values written with quotes, e.g. SUPABASE_DRAWS_TABLE="my_view".
   const cleaned = raw.replace(/^['"]|['"]$/g, "").trim();
   return cleaned.length > 0 ? cleaned : "draw_table_enriched_v";
 }
@@ -17,14 +23,12 @@ function drawsSource(): string | null {
 export type SupabaseDrawsFilter = {
   province?: string;
   category?: string;
-  /** Partial match on `noc_code` or `occupation` (PostgREST ilike). */
   nocOccupationSearch?: string;
 };
 
 export type SupabaseDrawsResult = {
   draws?: { id: string; fields: Omit<Draw, "id"> }[];
   error?: string;
-  /** Opaque cursor: next numeric offset as string (same contract as Airtable offset for the client). */
   offset?: string;
 };
 
@@ -43,18 +47,6 @@ type DbDrawRow = {
   rank_needed: unknown;
   details: unknown;
 };
-
-function toAbsoluteUrl(raw: string | null): string {
-  const t = (raw ?? "").trim();
-  if (!t) return "https://www.canada.ca/en/immigration-refugees-citizenship.html";
-  const withScheme = t.startsWith("http://") || t.startsWith("https://") ? t : `https://${t}`;
-  try {
-    new URL(withScheme);
-    return withScheme;
-  } catch {
-    return "https://www.canada.ca/en/immigration-refugees-citizenship.html";
-  }
-}
 
 function toText(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -97,12 +89,10 @@ function toDrawFields(row: DbDrawRow): Omit<Draw, "id"> {
   };
 }
 
-/** Strip characters that break PostgREST `or()` / `ilike` filter strings. */
 function sanitizeSearchTerm(term: string): string {
   return term.replace(/[%(),]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Normalize filter labels from UI to avoid trailing/duplicate-space mismatches. */
 function normalizeFilterValue(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
@@ -111,14 +101,22 @@ function dbColumnForFilter(column: "province" | "category"): "program_name" | "c
   return column === "province" ? "program_name" : "category";
 }
 
-/**
- * Paginated draws from Supabase. Expects a **view or table** with columns:
- * draw_id, draw_date, stream_id, score, total_draw_invitations, tie_breaking_time, rank_needed,
- * details, category, program_name, occupation, noc_code, teer_category
- *
- * Join your real tables in SQL as `draw_tracker_flat` (see `scripts/supabase-draw-tracker-flat.example.sql`). Used by `/draw-tracker`.
- */
-export async function getSupabaseDraws(
+function isFirstPageUnfilteredDraws(offset: string | undefined, filters?: SupabaseDrawsFilter): boolean {
+  const off = offset === undefined || offset === "" ? 0 : parseInt(offset, 10);
+  if (Number.isNaN(off) || off !== 0) return false;
+
+  const prov = filters?.province?.trim();
+  const cat = filters?.category?.trim();
+  const noc = filters?.nocOccupationSearch?.trim();
+
+  const provinceOk = !prov || prov === "All";
+  const categoryOk = !cat || cat === "All";
+  const nocOk = !noc || noc.length === 0;
+
+  return provinceOk && categoryOk && nocOk;
+}
+
+async function fetchSupabaseDrawsUncached(
   offset?: string,
   filters?: SupabaseDrawsFilter
 ): Promise<SupabaseDrawsResult> {
@@ -133,7 +131,7 @@ export async function getSupabaseDraws(
     return { error: "SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server." };
   }
   const pageOffset = Math.max(0, parseInt(offset ?? "0", 10) || 0);
-  const end = pageOffset + PAGE_SIZE; // fetch PAGE_SIZE + 1 rows using range inclusive
+  const end = pageOffset + PAGE_SIZE;
 
   let q = supabase
     .from(table)
@@ -178,6 +176,31 @@ export async function getSupabaseDraws(
   };
 }
 
+/**
+ * Paginated draws from Supabase. Expects a **view or table** with columns:
+ * draw_id, draw_date, stream_id, score, total_draw_invitations, tie_breaking_time, rank_needed,
+ * details, category, program_name, occupation, noc_code, teer_category
+ */
+export async function getSupabaseDraws(
+  offset?: string,
+  filters?: SupabaseDrawsFilter
+): Promise<SupabaseDrawsResult> {
+  const table = drawsSource();
+  if (!table) {
+    return { error: "SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server." };
+  }
+
+  if (isFirstPageUnfilteredDraws(offset, filters)) {
+    return unstable_cache(
+      async () => fetchSupabaseDrawsUncached(undefined, undefined),
+      ["draw-tracker-first-page", table],
+      { revalidate: DRAW_FIRST_PAGE_REVALIDATE_SEC }
+    )();
+  }
+
+  return fetchSupabaseDrawsUncached(offset, filters);
+}
+
 export async function getSupabaseUniqueFilterValues(
   column: "province" | "category"
 ): Promise<{ values?: string[]; error?: string }> {
@@ -195,7 +218,6 @@ export async function getSupabaseUniqueFilterValues(
   const { data, error } = await supabase.from(table).select(dbColumn).limit(5000);
 
   if (error) {
-    // Non-fatal: keep tracker usable even when filter metadata query fails.
     console.warn(
       `[getSupabaseUniqueFilterValues] Failed for column "${dbColumn}" on "${table}":`,
       error.message
@@ -226,16 +248,16 @@ async function scanDistinctColumn(
   if (!table) return { error: "SUPABASE_DRAWS_TABLE is not set." };
 
   const set = new Set<string>();
-  let offset = 0;
+  let scanOffset = 0;
 
   while (true) {
     const { data, error } = await supabase
       .from(table)
       .select(column)
-      .range(offset, offset + DISTINCT_SCAN_PAGE - 1);
+      .range(scanOffset, scanOffset + DISTINCT_SCAN_PAGE - 1);
 
     if (error) {
-      console.warn(`[scanDistinctColumn:${column}] Failed on "${table}" at offset ${offset}:`, error.message);
+      console.warn(`[scanDistinctColumn:${column}] Failed on "${table}" at offset ${scanOffset}:`, error.message);
       return { values: [], error: error.message };
     }
 
@@ -246,20 +268,70 @@ async function scanDistinctColumn(
     }
 
     if (rows.length < DISTINCT_SCAN_PAGE) break;
-    offset += DISTINCT_SCAN_PAGE;
+    scanOffset += DISTINCT_SCAN_PAGE;
   }
 
   return { values: Array.from(set).sort() };
 }
 
-/** Distinct `program_name` values from the draws view (full table scan, one column per request). */
-export async function getSupabaseDistinctProgramNames(): Promise<{ values?: string[]; error?: string }> {
-  return scanDistinctColumn("program_name");
+/** Prefer Postgres RPC (single round-trip); fall back to paginated scan if RPC missing. */
+async function fetchDistinctColumnViaRpcOrScan(
+  column: "program_name" | "category"
+): Promise<{ values?: string[]; error?: string }> {
+  const configError = getSupabaseConfigError();
+  if (configError) return { error: configError };
+
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return { error: "Supabase client failed." };
+
+  const rpc =
+    column === "program_name" ? "get_draw_distinct_program_names" : "get_draw_distinct_categories";
+  const rowKey = column;
+
+  const { data, error } = await supabase.rpc(rpc);
+  if (!error && Array.isArray(data)) {
+    const values = (data as Record<string, unknown>[])
+      .map((row) => toText(row[rowKey]))
+      .filter((v) => v.length > 0);
+    return { values: [...new Set(values)].sort((a, b) => a.localeCompare(b)) };
+  }
+
+  if (error) {
+    console.warn(`[fetchDistinctColumnViaRpcOrScan] RPC "${rpc}" unavailable, using scan:`, error.message);
+  }
+  return scanDistinctColumn(column);
 }
 
-/** Distinct `category` values from the draws view (full table scan, one column per request). */
+async function fetchDistinctProgramNamesUncached(): Promise<{ values?: string[]; error?: string }> {
+  const table = drawsSource();
+  if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
+  return fetchDistinctColumnViaRpcOrScan("program_name");
+}
+
+async function fetchDistinctCategoriesUncached(): Promise<{ values?: string[]; error?: string }> {
+  const table = drawsSource();
+  if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
+  return fetchDistinctColumnViaRpcOrScan("category");
+}
+
+/** Distinct program_name values for filters (cached + RPC when installed). */
+export async function getSupabaseDistinctProgramNames(): Promise<{ values?: string[]; error?: string }> {
+  const table = drawsSource();
+  if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
+  return unstable_cache(
+    fetchDistinctProgramNamesUncached,
+    ["draw-distinct", table, "program_name"],
+    { revalidate: DRAW_FILTER_REVALIDATE_SEC }
+  )();
+}
+
+/** Distinct category values for filters (cached + RPC when installed). */
 export async function getSupabaseDistinctCategories(): Promise<{ values?: string[]; error?: string }> {
-  return scanDistinctColumn("category");
+  const table = drawsSource();
+  if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
+  return unstable_cache(fetchDistinctCategoriesUncached, ["draw-distinct", table, "category"], {
+    revalidate: DRAW_FILTER_REVALIDATE_SEC,
+  })();
 }
 
 export async function getSupabaseFilterOptions(): Promise<{

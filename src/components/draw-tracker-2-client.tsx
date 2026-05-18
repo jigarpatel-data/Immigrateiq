@@ -44,6 +44,19 @@ import {
   resolveDrawPanelDetailsHtml,
 } from '@/lib/draw-details-display';
 import { Switch } from '@/components/ui/switch';
+import {
+  clearDrawTrackerFilteredStash,
+  readDrawTrackerFilteredStash,
+  writeDrawTrackerFilteredStash,
+} from '@/lib/draw-tracker-filtered-stash';
+import { resolveDrawTrackerListState } from '@/lib/draw-tracker-initial-state';
+import {
+  hasActiveDrawTrackerFilters,
+  readDrawTrackerUiStash,
+  writeDrawTrackerUiStash,
+  type DrawTrackerUiFilters,
+  type DrawTrackerViewMode,
+} from '@/lib/draw-tracker-ui-stash';
 
 
 type DrawTracker2ClientProps = {
@@ -56,6 +69,20 @@ type DrawTracker2ClientProps = {
     categoryOptions: string[];
 };
 
+function uiFiltersFromApplied(
+  programName: string,
+  category: string,
+  noc: string,
+  viewMode: DrawTrackerViewMode
+): DrawTrackerUiFilters {
+  return {
+    appliedProgramName: programName,
+    appliedCategory: category,
+    appliedNocOccupation: noc,
+    viewMode,
+  };
+}
+
 export function DrawTracker2Client({ 
     initialDraws, 
     initialOffset, 
@@ -63,12 +90,21 @@ export function DrawTracker2Client({
     programNameOptions,
     categoryOptions,
 }: DrawTracker2ClientProps) {
-  const [allDraws, setAllDraws] = useState<Draw[]>(initialDraws);
-  const [loading, setLoading] = useState(false);
+  const [listSeed] = useState(() =>
+    resolveDrawTrackerListState(initialDraws, initialOffset, initialError)
+  );
+  const [allDraws, setAllDraws] = useState<Draw[]>(listSeed.draws);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const ui = readDrawTrackerUiStash();
+    if (!ui || !hasActiveDrawTrackerFilters(ui)) return false;
+    return readDrawTrackerFilteredStash(ui) == null;
+  });
+  const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(initialError || null);
-  const [offset, setOffset] = useState<string | undefined>(initialOffset);
-  const [hasMore, setHasMore] = useState(!!initialOffset);
+  const [error, setError] = useState<string | null>(listSeed.error);
+  const [offset, setOffset] = useState<string | undefined>(listSeed.offset);
+  const [hasMore, setHasMore] = useState(listSeed.hasMore);
 
   const programSelectOptions = ["All", ...programNameOptions];
   const categorySelectOptions = ["All", ...categoryOptions];
@@ -84,13 +120,41 @@ export function DrawTracker2Client({
   const [selectedDraw, setSelectedDraw] = useState<Draw | null>(null);
   const [details, setDetails] = useState<Record<string, string>>({});
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
+  const [viewMode, setViewMode] = useState<DrawTrackerViewMode>('card');
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
-  /** Laptop (lg+): table default; phone/tablet (<lg): card default — matches `useIsMobile` breakpoint. */
+  const restoredUiRef = useRef<DrawTrackerUiFilters | null | undefined>(undefined);
+  const mountFilterRefreshDone = useRef(false);
+
+  const persistUi = useCallback(
+    (filters: DrawTrackerUiFilters) => {
+      writeDrawTrackerUiStash(filters);
+    },
+    []
+  );
+
+  /** Restore filters/view from sessionStorage; laptop default for view when none saved. */
   useLayoutEffect(() => {
-    const laptop = window.matchMedia("(min-width: 1024px)").matches;
-    setViewMode(laptop ? "table" : "card");
+    const ui = readDrawTrackerUiStash();
+    restoredUiRef.current = ui;
+
+    if (ui) {
+      setAppliedProgramName(ui.appliedProgramName);
+      setAppliedCategory(ui.appliedCategory);
+      setAppliedNocOccupation(ui.appliedNocOccupation);
+      setDraftProgramName(ui.appliedProgramName);
+      setDraftCategory(ui.appliedCategory);
+      setDraftNocOccupation(ui.appliedNocOccupation);
+      if (ui.viewMode) {
+        setViewMode(ui.viewMode);
+      } else {
+        const laptop = window.matchMedia("(min-width: 1024px)").matches;
+        setViewMode(laptop ? "table" : "card");
+      }
+    } else {
+      const laptop = window.matchMedia("(min-width: 1024px)").matches;
+      setViewMode(laptop ? "table" : "card");
+    }
   }, []);
 
   const isMobile = useIsMobile();
@@ -104,13 +168,17 @@ export function DrawTracker2Client({
   const fetchDraws = useCallback(async (params?: {
     currentOffset?: string;
     isNewQuery?: boolean;
+    backgroundRefresh?: boolean;
     filters?: { programName?: string; category?: string; nocOccupation?: string };
   }) => {
       const currentOffset = params?.currentOffset;
       const isNewQuery = params?.isNewQuery ?? false;
+      const backgroundRefresh = params?.backgroundRefresh ?? false;
       const isLoadMore = !!currentOffset && !isNewQuery;
 
-      if (isNewQuery) {
+      if (isNewQuery && backgroundRefresh) {
+        setBackgroundRefreshing(true);
+      } else if (isNewQuery) {
         setLoading(true);
         setAllDraws([]);
         setOffset(undefined);
@@ -119,45 +187,95 @@ export function DrawTracker2Client({
       } else {
         setLoading(true);
       }
-      setError(null);
+      if (!backgroundRefresh) {
+        setError(null);
+      }
 
+      const programName = params?.filters?.programName ?? appliedProgramName;
+      const category = params?.filters?.category ?? appliedCategory;
       const noc =
         params?.filters?.nocOccupation !== undefined
           ? params.filters.nocOccupation.trim()
           : appliedNocOccupation.trim();
 
       const filters = {
-        province: params?.filters?.programName ?? appliedProgramName,
-        category: params?.filters?.category ?? appliedCategory,
+        province: programName,
+        category,
         ...(noc.length > 0 ? { nocOccupationSearch: noc } : {}),
       };
 
       const { draws, error: fetchError, offset: newOffset } = await getSupabaseDraws(currentOffset, filters);
       
       if (fetchError) {
-        setError('Failed to load data.');
-        setHasMore(false);
+        if (!backgroundRefresh) {
+          setError('Failed to load data.');
+          setHasMore(false);
+        }
       } else if (draws) {
         const newDrawsWithId = draws.map(d => ({ ...d.fields, id: d.id }));
         setAllDraws(prev => isNewQuery ? newDrawsWithId : [...prev, ...newDrawsWithId]);
         setOffset(newOffset);
         setHasMore(!!newOffset);
+        setError(null);
+
+        if (isNewQuery && !isLoadMore) {
+          const uiSnapshot = uiFiltersFromApplied(programName, category, noc, viewMode);
+          if (hasActiveDrawTrackerFilters(uiSnapshot)) {
+            writeDrawTrackerFilteredStash(uiSnapshot, {
+              draws: newDrawsWithId,
+              offset: newOffset,
+            });
+          } else {
+            clearDrawTrackerFilteredStash();
+          }
+        }
       } else {
-        setHasMore(false);
+        if (!backgroundRefresh) {
+          setHasMore(false);
+        }
       }
       
-      if(!isLoadMore) {
+      if (!isLoadMore) {
         setLoading(false);
+        setBackgroundRefreshing(false);
       }
-      if(isLoadMore) {
+      if (isLoadMore) {
         setLoadingMore(false);
       }
-  }, [appliedProgramName, appliedCategory, appliedNocOccupation]);
+  }, [appliedProgramName, appliedCategory, appliedNocOccupation, viewMode]);
+
+  /** Stale-while-revalidate: show cached filtered rows, refresh in background. */
+  useEffect(() => {
+    if (mountFilterRefreshDone.current) return;
+    mountFilterRefreshDone.current = true;
+
+    const ui = restoredUiRef.current;
+    if (!ui || !hasActiveDrawTrackerFilters(ui)) return;
+
+    const hasCachedRows = readDrawTrackerFilteredStash(ui) != null;
+    void fetchDraws({
+      isNewQuery: true,
+      backgroundRefresh: hasCachedRows,
+      filters: {
+        programName: ui.appliedProgramName,
+        category: ui.appliedCategory,
+        nocOccupation: ui.appliedNocOccupation,
+      },
+    });
+    // Mount-only: explicit filters in fetchDraws; avoid re-run when applied state updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleApplyPanelFilters = () => {
     setAppliedProgramName(draftProgramName);
     setAppliedCategory(draftCategory);
     setProgramCategoryPanelOpen(false);
+    persistUi({
+      appliedProgramName: draftProgramName,
+      appliedCategory: draftCategory,
+      appliedNocOccupation,
+      viewMode,
+    });
     void fetchDraws({
       isNewQuery: true,
       filters: {
@@ -173,6 +291,12 @@ export function DrawTracker2Client({
     setAppliedProgramName("All");
     setAppliedCategory("All");
     setProgramCategoryPanelOpen(false);
+    persistUi({
+      appliedProgramName: "All",
+      appliedCategory: "All",
+      appliedNocOccupation,
+      viewMode,
+    });
     void fetchDraws({
       isNewQuery: true,
       filters: {
@@ -186,6 +310,12 @@ export function DrawTracker2Client({
   const handleApplyNocSearch = () => {
     const noc = draftNocOccupation.trim();
     setAppliedNocOccupation(noc);
+    persistUi({
+      appliedProgramName,
+      appliedCategory,
+      appliedNocOccupation: noc,
+      viewMode,
+    });
     void fetchDraws({
       isNewQuery: true,
       filters: {
@@ -203,6 +333,13 @@ export function DrawTracker2Client({
     setAppliedProgramName("All");
     setAppliedCategory("All");
     setAppliedNocOccupation("");
+    persistUi({
+      appliedProgramName: "All",
+      appliedCategory: "All",
+      appliedNocOccupation: "",
+      viewMode,
+    });
+    clearDrawTrackerFilteredStash();
     void fetchDraws({
       isNewQuery: true,
       filters: { programName: "All", category: "All", nocOccupation: "" },
@@ -403,9 +540,16 @@ export function DrawTracker2Client({
                             <Switch
                               id="draw-tracker-table-layout"
                               checked={viewMode === 'table'}
-                              onCheckedChange={(checked) =>
-                                setViewMode(checked ? 'table' : 'card')
-                              }
+                              onCheckedChange={(checked) => {
+                                const mode: DrawTrackerViewMode = checked ? "table" : "card";
+                                setViewMode(mode);
+                                persistUi({
+                                  appliedProgramName,
+                                  appliedCategory,
+                                  appliedNocOccupation,
+                                  viewMode: mode,
+                                });
+                              }}
                             />
                             <Label
                               htmlFor="draw-tracker-table-layout"
@@ -416,6 +560,12 @@ export function DrawTracker2Client({
                           </div>
                         )}
                       </div>
+                      {backgroundRefreshing && (
+                        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                          Updating results…
+                        </p>
+                      )}
                       {activeFilterCount > 0 && (
                         <div className="flex flex-wrap items-center gap-2">
                           {appliedProgramName !== "All" && (

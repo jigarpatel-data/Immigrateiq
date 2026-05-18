@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 import {
   searchNocByKeyword,          // P1: renamed from searchNocByVector
   searchNocByTitleEmbedding,
@@ -10,6 +11,20 @@ import {
 import type { Message, NocDbRow, NocResult, NocComparisonItem, NocComparisonResult } from "@/components/noc/types";
 
 export const runtime = "nodejs";
+
+// Cache embedding + Pinecone vector search results for 24 hours per unique query.
+// This avoids hitting OpenAI and Pinecone on repeated identical searches.
+const cachedTitleEmbedding = unstable_cache(
+  (query: string) => searchNocByTitleEmbedding(query),
+  ["noc-title-embedding"],
+  { revalidate: 60 * 60 * 24 }
+);
+
+const cachedDescEmbedding = unstable_cache(
+  (query: string) => searchNocByDescEmbedding(query),
+  ["noc-desc-embedding"],
+  { revalidate: 60 * 60 * 24 }
+);
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const LONG_QUERY_THRESHOLD = 50
@@ -517,8 +532,8 @@ export async function POST(req: Request) {
 
       // P6: Hybrid search per term instead of title-only
       const [[titleResA, descResA], [titleResB, descResB]] = await Promise.all([
-        Promise.all([searchNocByTitleEmbedding(termA), searchNocByDescEmbedding(termA)]),
-        Promise.all([searchNocByTitleEmbedding(termB), searchNocByDescEmbedding(termB)]),
+        Promise.all([cachedTitleEmbedding(termA), cachedDescEmbedding(termA)]),
+        Promise.all([cachedTitleEmbedding(termB), cachedDescEmbedding(termB)]),
       ])
 
       const mergedA = mergeByHighestSimilarity(titleResA.results, descResA, 3)
@@ -636,8 +651,8 @@ export async function POST(req: Request) {
       console.log("[ROUTE] long path — running stage 1 + stage 2 in parallel")
 
       const [titleRes, descResults] = await Promise.all([
-        searchNocByTitleEmbedding(searchQuery),
-        searchNocByDescEmbedding(retrievalContext),
+        cachedTitleEmbedding(searchQuery),
+        cachedDescEmbedding(retrievalContext),
       ])
 
       console.log("[ROUTE] stage 1 top similarity:", titleRes.topSimilarity)
@@ -652,7 +667,7 @@ export async function POST(req: Request) {
     } else {
       console.log("[ROUTE] short path — stage 1 title embedding only")
 
-      const titleRes = await searchNocByTitleEmbedding(searchQuery)
+      const titleRes = await cachedTitleEmbedding(searchQuery)
       console.log("[ROUTE] stage 1 top similarity:", titleRes.topSimilarity)
 
       if (!skipClarificationGate && titleRes.topSimilarity < TITLE_CONFIDENCE_THRESHOLD) {
@@ -697,7 +712,7 @@ export async function POST(req: Request) {
       if (skipClarificationGate) {
         // P4: Second turn after clarification — run full hybrid for best match
         console.log("[ROUTE] awaiting_clarification — promoting to hybrid path")
-        const descResults = await searchNocByDescEmbedding(retrievalContext)
+        const descResults = await cachedDescEmbedding(retrievalContext)
         dbResults = mergeByHighestSimilarity(titleRes.results, descResults, 8)
         searchMethod = "hybrid-embedding"
         console.log("[ROUTE] hybrid results:", dbResults.map((r) => r.noc_code))

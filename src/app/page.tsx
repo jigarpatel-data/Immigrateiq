@@ -86,6 +86,49 @@ const searchQueries = [
     "Search for programs, PR draws, NOCs...",
 ];
 
+function HeroSearch({ user }: { user: import("firebase/auth").User | null }) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    if (user) {
+      router.push(`/chatbot?q=${encodeURIComponent(q)}`);
+    } else {
+      router.push(`/auth?redirect_to=chatbot&q=${encodeURIComponent(q)}`);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="mt-10 animate-fade-in-up animation-delay-3000 h-16 w-full sm:w-5/6 lg:w-4/5 mx-auto"
+    >
+      <div className="relative rounded-2xl border border-border/60 bg-card/80 px-4 h-full flex items-center">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={searchQueries[0]}
+          className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none min-w-0"
+          aria-label="Ask an immigration question"
+        />
+        <Button
+          type="submit"
+          className="ml-2 shrink-0 rounded-xl h-9 w-9"
+          size="icon"
+          variant="accent"
+          aria-label="Search"
+        >
+          <ArrowUpRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export default function HomePage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
@@ -192,20 +235,7 @@ export default function HomePage() {
                     <p className="mt-6 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
                         Check your eligibility, track the latest draws, and find the right PR path for your job — all in one place.
                     </p>
-                    <div className="mt-10 animate-fade-in-up animation-delay-3000 h-28 w-full sm:w-5/6 lg:w-4/5 mx-auto">
-                      <div data-name="search-container" className="relative rounded-2xl border border-border/60 bg-card/80 p-4 h-full">
-                        <div data-name="search-box" className="flex items-center h-full">
-                          <div data-name="search-text-container" className="w-full sm:w-auto flex-1 text-left">
-                            <TypedText strings={searchQueries} />
-                          </div>
-                          <Button data-name="search-action-button" asChild className="mr-1 rounded-xl ml-auto h-9 w-9" size="icon" variant="accent">
-                            <Link href="/auth">
-                                <ArrowUpRight className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
+                    <HeroSearch user={user} />
                 </div>
             </div>
             <div className="absolute bottom-0 left-[5%] right-[5%] h-px bg-border/40 hidden md:block z-20" />
