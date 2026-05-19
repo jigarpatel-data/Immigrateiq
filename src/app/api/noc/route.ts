@@ -368,10 +368,13 @@ function buildLlmUserContent(
   ].join("\n");
 }
 
+/** Default Sonnet for NOC answers; override with ANTHROPIC_NOC_MODEL. */
+const DEFAULT_ANTHROPIC_NOC_MODEL = "claude-sonnet-4-6";
+
 function resolveAnthropicNocModel(): string {
   const v = process.env.ANTHROPIC_NOC_MODEL?.trim();
   if (v) return v;
-  return "claude-3-5-sonnet-20241022";
+  return DEFAULT_ANTHROPIC_NOC_MODEL;
 }
 
 async function callAnthropic(
