@@ -5,7 +5,7 @@
 
 import { db } from "@/lib/firebase";
 import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
-import { doc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import type { Timestamp } from "firebase/firestore";
 import type {
   OntarioInternationalStudentInput,
@@ -38,6 +38,21 @@ export async function saveOntarioInternationalStudentScore(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to save Ontario International Student score";
     return { error: message };
+  }
+}
+
+export async function getOntarioInternationalStudentScoreOnce(
+  userId: string
+): Promise<OntarioInternationalStudentScoreDocument | null> {
+  if (!db || !userId) return null;
+
+  try {
+    const docRef = doc(db, "customers", userId, "ontarioInternationalStudentStream", DOC_ID);
+    const snapshot = await getDoc(docRef);
+    if (!snapshot.exists()) return null;
+    return snapshot.data() as OntarioInternationalStudentScoreDocument;
+  } catch {
+    return null;
   }
 }
 

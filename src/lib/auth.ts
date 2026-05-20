@@ -169,3 +169,26 @@ export function initAuthListener(callback: (user: User | null) => void) {
     callback(user);
   });
 }
+
+/** Wait until Firebase Auth has a current user (e.g. after sign-in before client navigation). */
+export function waitForFirebaseUser(timeoutMs = 8000): Promise<User | null> {
+  const firebaseAuth = auth;
+  if (!firebaseAuth) return Promise.resolve(null);
+  if (firebaseAuth.currentUser) return Promise.resolve(firebaseAuth.currentUser);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (user: User | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsub();
+      resolve(user);
+    };
+
+    const timer = setTimeout(() => finish(firebaseAuth.currentUser), timeoutMs);
+    const unsub = onAuthStateChanged(firebaseAuth, (user) => {
+      if (user) finish(user);
+    });
+  });
+}

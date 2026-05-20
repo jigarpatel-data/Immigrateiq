@@ -22,7 +22,6 @@ import {
   SheetClose
 } from "@/components/ui/sheet";
 import { TypedText } from "@/components/typed-text";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
@@ -106,7 +105,7 @@ function HeroSearch({ user }: { user: import("firebase/auth").User | null }) {
       onSubmit={handleSubmit}
       className="mt-10 animate-fade-in-up animation-delay-3000 h-16 w-full sm:w-5/6 lg:w-4/5 mx-auto"
     >
-      <div className="relative rounded-2xl border border-border/60 bg-card/80 px-4 h-full flex items-center">
+      <div className="relative rounded-2xl border border-[rgba(0,123,255,0.50)] bg-card/80 px-4 h-full flex items-center">
         <input
           type="text"
           value={query}
@@ -274,7 +273,11 @@ export default function HomePage() {
                 </p>
                 <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     {featureCards.map((card, index) => (
-                        <Card key={index} className={cn("text-center p-2 opacity-0", `animate-fade-in-up animation-delay-${3000 + index * 500}`)}>
+                        <Card
+                          key={card.title}
+                          className="text-center p-2 opacity-0 animate-fade-in-up"
+                          style={{ animationDelay: `${index * 100}ms` }}
+                        >
                             <CardHeader className="items-center">
                                 {card.icon}
                                 <CardTitle>{card.title}</CardTitle>

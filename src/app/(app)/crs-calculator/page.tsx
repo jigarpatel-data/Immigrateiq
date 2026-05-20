@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Card,
   CardContent,
@@ -26,6 +26,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Calculator, Loader2, AlertCircle, ChevronDown, Save } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   calculateCrs,
   type CrsInput,
@@ -33,7 +34,13 @@ import {
   type EducationLevel,
   type LanguageScores,
 } from "@/lib/crs";
-import { saveCrsScore, saveHypotheticalCrsScore } from "@/lib/crs-storage";
+import {
+  applyCrsFormDraft,
+  buildCrsFormDraft,
+  getHydratedStepIndices,
+  isCrsFormDraft,
+} from "@/lib/crs-form-draft";
+import { getCrsScoreOnce, saveCrsScore, saveHypotheticalCrsScore } from "@/lib/crs-storage";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 
@@ -478,8 +485,13 @@ export default function CrsCalculatorPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [editingSavedProfile, setEditingSavedProfile] = useState(false);
+  const [needsHydrateExpand, setNeedsHydrateExpand] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
 
   const visibleSteps = useMemo((): StepId[] => {
     const steps: StepId[] = ["marital"];
@@ -540,8 +552,8 @@ export default function CrsCalculatorPage() {
         // Steps added (e.g. conditional 4c appeared): show all steps so other answers stay visible
         return maxIdx;
       }
-      // Steps removed: clamp to valid range
-      return Math.min(prev, maxIdx);
+      // Steps removed: clamp to valid range (never below 0)
+      return Math.max(0, Math.min(prev, maxIdx));
     });
 
     setAnsweredStepIndex((prev) => {
@@ -552,6 +564,124 @@ export default function CrsCalculatorPage() {
       return prev;
     });
   }, [visibleSteps.length]);
+
+  useLayoutEffect(() => {
+    const uid = user?.uid;
+    if (!uid) {
+      setProfileLoading(false);
+      setEditingSavedProfile(false);
+      setNeedsHydrateExpand(false);
+      return;
+    }
+
+    let cancelled = false;
+    setProfileLoading(true);
+
+    void getCrsScoreOnce(uid)
+      .then((doc) => {
+        if (cancelled) return;
+
+        if (doc?.formDraft && isCrsFormDraft(doc.formDraft)) {
+          applyCrsFormDraft(doc.formDraft, {
+            setInput,
+            setMaritalStatus,
+            setSpouseCanadian,
+            setSpouseComing,
+            setEducationInCanadaAnswer,
+            setEducationInCanadaLevel,
+            setFirstLangTestRecent,
+            setFirstLangTestType,
+            setIeltsScores,
+            setCelpipScores,
+            setPteScores,
+            setTefScores,
+            setTcfScores,
+            setSecondLangTestType,
+            setSecondIeltsScores,
+            setSecondCelpipScores,
+            setSecondPteScores,
+            setSecondTefScores,
+            setSecondTcfScores,
+            setTradeCertificateAnswer,
+            setJobOfferAnswer,
+            setNominationAnswer,
+            setSiblingAnswer,
+          });
+          setNeedsHydrateExpand(true);
+          setEditingSavedProfile(true);
+          if (doc.result) {
+            setResult(doc.result);
+            lastSanitizedInputRef.current = doc.input;
+          }
+        } else if (doc && !doc.formDraft) {
+          toastRef.current({
+            description:
+              "No saved form answers found. Complete the questionnaire and calculate to save your answers.",
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!needsHydrateExpand) return;
+    setNeedsHydrateExpand(false);
+    const { stepIndex: nextStep, answeredStepIndex: nextAnswered } =
+      getHydratedStepIndices(visibleSteps.length);
+    setStepIndex(nextStep);
+    setAnsweredStepIndex(nextAnswered);
+  }, [needsHydrateExpand, visibleSteps.length]);
+
+  const buildCurrentFormDraft = () =>
+    buildCrsFormDraft({
+      input,
+      maritalStatus,
+      spouseCanadian,
+      spouseComing,
+      educationInCanadaAnswer,
+      educationInCanadaLevel,
+      firstLangTestRecent,
+      firstLangTestType,
+      ieltsScores,
+      celpipScores,
+      pteScores,
+      tefScores,
+      tcfScores,
+      secondLangTestType,
+      secondIeltsScores,
+      secondCelpipScores,
+      secondPteScores,
+      secondTefScores,
+      secondTcfScores,
+      tradeCertificateAnswer,
+      jobOfferAnswer,
+      nominationAnswer,
+      siblingAnswer,
+    });
+
+  const persistCrsToProfile = async (
+    sanitized: CrsInput,
+    output: CrsOutput,
+    formDraft: ReturnType<typeof buildCurrentFormDraft>
+  ) => {
+    if (!user?.uid) return;
+    const { error: saveError } = await saveCrsScore(user.uid, sanitized, output, formDraft);
+    if (saveError) {
+      toastRef.current({
+        variant: "destructive",
+        title: "Could not save to profile",
+        description: saveError,
+      });
+    } else {
+      setEditingSavedProfile(true);
+    }
+  };
 
   const updateInput = (partial: Partial<CrsInput>) => {
     setInput((prev) => ({ ...prev, ...partial }));
@@ -565,38 +695,61 @@ export default function CrsCalculatorPage() {
     setResult(null);
 
     requestAnimationFrame(() => {
-      try {
-        const sanitized: CrsInput = {
-          ...input,
-          age: input.age === AGE_SELECT ? 30 : input.age,
-          education_level: (input.education_level as string) === "select" ? "bachelor_or_3plus_year" : input.education_level,
-          first_official_language:
-            input.first_official_language.reading_clb === CLB_SELECT
-              ? defaultLanguageScores(7)
-              : input.first_official_language,
-          canadian_work_experience_years: input.canadian_work_experience_years === WORK_SELECT ? 0 : input.canadian_work_experience_years,
-          foreign_work_experience_years: input.foreign_work_experience_years === WORK_SELECT ? 0 : input.foreign_work_experience_years,
-          spouse: input.spouse
-            ? {
-                ...input.spouse,
-                education_level: (input.spouse.education_level as string) === "select" ? "bachelor_or_3plus_year" : input.spouse.education_level,
-                first_official_language:
-                  input.spouse.first_official_language.reading_clb === CLB_SELECT
-                    ? defaultLanguageScores(7)
-                    : input.spouse.first_official_language,
-                canadian_work_experience_years:
-                  input.spouse.canadian_work_experience_years === WORK_SELECT ? 0 : input.spouse.canadian_work_experience_years,
-              }
-            : input.spouse,
-        };
-        const output = calculateCrs(sanitized);
-        lastSanitizedInputRef.current = sanitized;
-        setResult(output);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to calculate CRS");
-      } finally {
-        setLoading(false);
-      }
+      void (async () => {
+        try {
+          const sanitized: CrsInput = {
+            ...input,
+            age: input.age === AGE_SELECT ? 30 : input.age,
+            education_level:
+              (input.education_level as string) === "select"
+                ? "bachelor_or_3plus_year"
+                : input.education_level,
+            first_official_language:
+              input.first_official_language.reading_clb === CLB_SELECT
+                ? defaultLanguageScores(7)
+                : input.first_official_language,
+            canadian_work_experience_years:
+              input.canadian_work_experience_years === WORK_SELECT
+                ? 0
+                : input.canadian_work_experience_years,
+            foreign_work_experience_years:
+              input.foreign_work_experience_years === WORK_SELECT
+                ? 0
+                : input.foreign_work_experience_years,
+            spouse: input.spouse
+              ? {
+                  ...input.spouse,
+                  education_level:
+                    (input.spouse.education_level as string) === "select"
+                      ? "bachelor_or_3plus_year"
+                      : input.spouse.education_level,
+                  first_official_language:
+                    input.spouse.first_official_language.reading_clb === CLB_SELECT
+                      ? defaultLanguageScores(7)
+                      : input.spouse.first_official_language,
+                  canadian_work_experience_years:
+                    input.spouse.canadian_work_experience_years === WORK_SELECT
+                      ? 0
+                      : input.spouse.canadian_work_experience_years,
+                }
+              : input.spouse,
+          };
+          const output = calculateCrs(sanitized);
+          const formDraft = buildCurrentFormDraft();
+          lastSanitizedInputRef.current = sanitized;
+          setResult(output);
+
+          const maxIdx = Math.max(0, visibleSteps.length - 1);
+          setStepIndex(maxIdx);
+          setAnsweredStepIndex(maxIdx);
+
+          await persistCrsToProfile(sanitized, output, formDraft);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Failed to calculate CRS");
+        } finally {
+          setLoading(false);
+        }
+      })();
     });
   };
 
@@ -605,7 +758,7 @@ export default function CrsCalculatorPage() {
     if (idx < 0) return;
     if (idx < stepIndex) {
       // Editing a previous step: don't rewind—keep stepIndex at least current, or at length so new conditional steps (e.g. 4c) stay visible
-      setStepIndex((i) => Math.max(idx + 1, i, visibleSteps.length));
+      setStepIndex((i) => Math.max(idx + 1, i, Math.max(0, visibleSteps.length - 1)));
       setAnsweredStepIndex((prev) => Math.max(prev, idx));
     } else if (idx === stepIndex) {
       // Answering current step: advance to next
@@ -1983,6 +2136,12 @@ export default function CrsCalculatorPage() {
         </p>
       </div>
 
+      {editingSavedProfile && !profileLoading && (
+        <p className="rounded-lg border border-border/60 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          Editing your saved CRS profile. Update any answer below, then recalculate and save.
+        </p>
+      )}
+
       <form
         className="space-y-8"
         onSubmit={(e) => e.preventDefault()}
@@ -2002,17 +2161,34 @@ export default function CrsCalculatorPage() {
 
         <Card className="shadow-sm">
           <CardContent className="p-8 pt-8 space-y-8">
-            {visibleSteps.slice(0, stepIndex + 1).map((stepId, idx) => (
-              <div key={stepId}>
-                {idx > 0 && <Separator className="my-8" />}
-                <StepFormContent formStepId={stepId} />
+            {profileLoading ? (
+              <div className="space-y-6">
+                <Skeleton className="h-6 w-3/4 max-w-md" />
+                <Skeleton className="h-11 w-full max-w-lg" />
+                <Skeleton className="h-6 w-2/3 max-w-sm" />
+                <Skeleton className="h-11 w-full max-w-lg" />
+                <Skeleton className="h-6 w-3/4 max-w-md" />
+                <Skeleton className="h-11 w-full max-w-lg" />
               </div>
-            ))}
+            ) : (
+              (editingSavedProfile
+                ? visibleSteps
+                : visibleSteps.slice(
+                    0,
+                    Math.max(1, Math.min(stepIndex + 1, visibleSteps.length))
+                  )
+              ).map((stepId, idx) => (
+                <div key={stepId}>
+                  {idx > 0 && <Separator className="my-8" />}
+                  <StepFormContent formStepId={stepId} />
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
 
         <div className="flex justify-end pt-2">
-          <Button type="button" onClick={handleCalculate} disabled={loading}>
+          <Button type="button" onClick={handleCalculate} disabled={loading || profileLoading}>
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -2059,7 +2235,13 @@ export default function CrsCalculatorPage() {
                     const sanitized = lastSanitizedInputRef.current;
                     if (!sanitized || !result) return;
                     setSaving(true);
-                    const { error: saveError } = await saveCrsScore(user.uid, sanitized, result);
+                    const formDraft = buildCurrentFormDraft();
+                    const { error: saveError } = await saveCrsScore(
+                      user.uid,
+                      sanitized,
+                      result,
+                      formDraft
+                    );
                     setSaving(false);
                     if (saveError) {
                       toast({
@@ -2068,6 +2250,7 @@ export default function CrsCalculatorPage() {
                         description: saveError,
                       });
                     } else {
+                      setEditingSavedProfile(true);
                       toast({
                         title: "Saved to profile",
                         description: "Your CRS score has been saved to your profile.",

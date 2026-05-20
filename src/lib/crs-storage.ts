@@ -7,6 +7,7 @@ import { db } from "@/lib/firebase";
 import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
 import { doc, setDoc, getDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import type { Timestamp } from "firebase/firestore";
+import type { CrsFormDraft } from "@/lib/crs-form-draft";
 import type { CrsInput, CrsOutput, EducationLevel, LanguageScores } from "@/lib/crs";
 
 /** Sanitize input for Firestore: replace undefined with defaults (Firestore rejects undefined). */
@@ -62,6 +63,8 @@ export type CrsScoreDocument = {
   updatedAt: Timestamp | null;
   /** Optional: language test scores used (e.g. "L:8 R:7 S:6 W:8" for IELTS) */
   languageScoreLabel?: string;
+  /** Full wizard UI snapshot for recalculate / edit mode. */
+  formDraft?: CrsFormDraft;
 };
 
 const CRS_DOC_ID_CURRENT = "current";
@@ -70,7 +73,8 @@ const CRS_DOC_ID_HYPOTHETICAL = "hypothetical";
 export async function saveCrsScore(
   userId: string,
   input: CrsInput,
-  result: CrsOutput
+  result: CrsOutput,
+  formDraft?: CrsFormDraft
 ): Promise<{ error: string | null }> {
   if (!db) return { error: "Database not configured" };
 
@@ -81,11 +85,25 @@ export async function saveCrsScore(
       input: sanitizedInput,
       result,
       updatedAt: serverTimestamp(),
+      ...(formDraft ? { formDraft } : {}),
     });
     return { error: null };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to save CRS score";
     return { error: message };
+  }
+}
+
+export async function getCrsScoreOnce(userId: string): Promise<CrsScoreDocument | null> {
+  if (!db || !userId) return null;
+
+  try {
+    const docRef = doc(db, "customers", userId, "crsScore", CRS_DOC_ID_CURRENT);
+    const snapshot = await getDoc(docRef);
+    if (!snapshot.exists()) return null;
+    return snapshot.data() as CrsScoreDocument;
+  } catch {
+    return null;
   }
 }
 

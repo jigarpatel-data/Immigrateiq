@@ -6,6 +6,7 @@ import type { User } from "firebase/auth";
 import { usePathname, useRouter } from "next/navigation";
 import { initAuthListener } from "@/lib/auth";
 import { db } from "@/lib/firebase";
+import { clearSessionCookie } from "@/lib/session";
 import {
   collection,
   doc,
@@ -86,6 +87,20 @@ const protectedPaths = [
 
 const publicPaths = ["/", "/auth"];
 
+function hasAuthSessionCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie.split(";").some((c) => c.trim().startsWith("__auth_session="));
+}
+
+function AuthLoadingScreen() {
+  return (
+    <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      <p className="text-sm text-muted-foreground">Loading…</p>
+    </div>
+  );
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,6 +113,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(authUser);
       if (!authUser) {
         setSubscription(null);
+        void clearSessionCookie();
       }
       setLoading(false);
     });
@@ -177,26 +193,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (loading) return;
 
-    const pathIsProtected = protectedPaths.some(path => pathname.startsWith(path));
-    
-    if (!user && pathIsProtected) {
-      router.replace('/auth');
+    const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
+
+    if (!user && pathIsProtected && !hasAuthSessionCookie()) {
+      router.replace("/auth");
     }
     
-    const isCheckout = new URLSearchParams(window.location.search).has('redirect_to');
-    if (user && pathname.startsWith('/auth') && !isCheckout) {
-        router.replace('/dashboard');
+    if (user && pathname.startsWith("/auth")) {
+      const params = new URLSearchParams(window.location.search);
+      const redirectTo = params.get("redirect_to");
+
+      if (redirectTo === "checkout") return;
+
+      if (redirectTo === "chatbot") {
+        const q = params.get("q")?.trim();
+        router.replace(q ? `/chatbot?q=${encodeURIComponent(q)}` : "/chatbot");
+        return;
+      }
+
+      router.replace("/dashboard");
     }
 
   }, [user, loading, router, pathname]);
 
-  if (loading) {
-    return <div className="flex h-screen w-full items-center justify-center bg-background"></div>;
+  const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
+  const onAuthPage = pathname.startsWith("/auth");
+  const awaitingFirebase = hasAuthSessionCookie() && !user && !onAuthPage;
+
+  if (loading || awaitingFirebase) {
+    return <AuthLoadingScreen />;
   }
-  
-  const pathIsProtected = protectedPaths.some(path => pathname.startsWith(path));
+
   if (!user && pathIsProtected) {
-    return <div className="flex h-screen w-full items-center justify-center bg-background"></div>;
+    return <AuthLoadingScreen />;
   }
 
   return (
@@ -219,7 +248,7 @@ export function withAuth<P extends object>(Component: React.ComponentType<P>) {
     const { loading } = useAuth();
     
     if (loading) {
-       return  <div className="flex h-screen w-full items-center justify-center bg-background"></div>;
+      return <AuthLoadingScreen />;
     }
 
     return <Component {...props} />;

@@ -27,10 +27,6 @@ export function middleware(request: NextRequest) {
   if (!session && isProtected(request.nextUrl.pathname)) {
     return NextResponse.redirect(new URL("/auth", request.url));
   }
-
-  if (session && request.nextUrl.pathname.startsWith("/auth")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
 }
 
 export const config = {

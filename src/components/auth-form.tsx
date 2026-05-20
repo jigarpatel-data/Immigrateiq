@@ -31,7 +31,13 @@ import {
 import { CustomGoogleIcon } from "@/components/icons";
 import { Loader2, Info, Eye, EyeOff, CheckCircle, GraduationCap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { handleSignIn, handleSignUp, handleGoogleSignIn, handlePasswordReset } from "@/lib/auth";
+import {
+  handleSignIn,
+  handleSignUp,
+  handleGoogleSignIn,
+  handlePasswordReset,
+  waitForFirebaseUser,
+} from "@/lib/auth";
 import { setSessionCookie } from "@/lib/session";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -115,11 +121,20 @@ export function AuthForm() {
       : "Sign in or create an account to subscribe to Premium ($5/mo)."
     : null;
 
-  const tryCheckoutThenDashboard = async () => {
-    if (searchParams.get("redirect_to") !== "checkout") {
-      router.replace("/#pricing");
+  const navigateAfterAuth = async () => {
+    const redirectTo = searchParams.get("redirect_to");
+
+    if (redirectTo === "chatbot") {
+      const q = searchParams.get("q")?.trim();
+      router.replace(q ? `/chatbot?q=${encodeURIComponent(q)}` : "/chatbot");
       return;
     }
+
+    if (redirectTo !== "checkout") {
+      router.replace("/dashboard");
+      return;
+    }
+
     if (!app) {
       toast({
         title: "Configuration error",
@@ -173,7 +188,8 @@ export function AuthForm() {
       }
       if (user) {
         await setSessionCookie();
-        await tryCheckoutThenDashboard();
+        await waitForFirebaseUser();
+        await navigateAfterAuth();
       }
     } finally {
       setLoading(false);
@@ -194,7 +210,8 @@ export function AuthForm() {
       }
       if (user) {
         await setSessionCookie();
-        await tryCheckoutThenDashboard();
+        await waitForFirebaseUser();
+        await navigateAfterAuth();
       }
     } finally {
       setLoading(false);
@@ -236,7 +253,8 @@ export function AuthForm() {
       }
       if (user) {
         await setSessionCookie();
-        await tryCheckoutThenDashboard();
+        await waitForFirebaseUser();
+        await navigateAfterAuth();
       }
     } finally {
       setLoading(false);

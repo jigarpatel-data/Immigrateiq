@@ -301,7 +301,7 @@ export default function DashboardPage() {
                     ? `Saved ${new Date(crsScore.updatedAt.seconds * 1000).toLocaleDateString()}`
                     : "Saved to profile"}
                 </p>
-                <Link href="/crs-calculator">
+                <Link href="/crs-calculator?from=dashboard">
                   <Button
                     variant="link"
                     className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
@@ -314,7 +314,7 @@ export default function DashboardPage() {
               <>
                 <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">No score saved yet</p>
-                <Link href="/crs-calculator">
+                <Link href="/crs-calculator?from=dashboard">
                   <Button
                     variant="link"
                     className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
@@ -355,7 +355,7 @@ export default function DashboardPage() {
                     ? `Saved ${new Date(hypotheticalScore.updatedAt.seconds * 1000).toLocaleDateString()}`
                     : "From Advanced section"}
                 </p>
-                <Link href="/crs-calculator">
+                <Link href="/crs-calculator?from=dashboard">
                   <Button
                     variant="link"
                     className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
@@ -368,7 +368,7 @@ export default function DashboardPage() {
               <>
                 <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">No hypothetical score saved</p>
-                <Link href="/crs-calculator">
+                <Link href="/crs-calculator?from=dashboard">
                   <Button
                     variant="link"
                     className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
@@ -408,7 +408,7 @@ export default function DashboardPage() {
               <>
                 <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">Calculate your CRS score to see eligibility</p>
-                <Link href="/crs-calculator">
+                <Link href="/crs-calculator?from=dashboard">
                   <Button variant="link" className="h-auto w-full justify-start p-0 text-xs mt-1">
                     <Calculator className="h-3 w-3 mr-1 inline" />
                     Calculate CRS Score
@@ -541,7 +541,7 @@ export default function DashboardPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Link href="/ontario-indemand-calculator">
+                          <Link href="/ontario-indemand-calculator?from=dashboard">
                             <Button variant="link" className="h-auto p-0 text-sm">
                               {ontarioScore ? "Recalculate" : (
                                 <>
@@ -580,7 +580,7 @@ export default function DashboardPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Link href="/ontario-international-student-calculator">
+                          <Link href="/ontario-international-student-calculator?from=dashboard">
                             <Button variant="link" className="h-auto p-0 text-sm">
                               {ontarioStudentScore ? "Recalculate" : (
                                 <>
@@ -619,7 +619,7 @@ export default function DashboardPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Link href="/ontario-foreign-worker-calculator">
+                          <Link href="/ontario-foreign-worker-calculator?from=dashboard">
                             <Button variant="link" className="h-auto p-0 text-sm">
                               {ontarioForeignWorkerScore ? "Recalculate" : (
                                 <>

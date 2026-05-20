@@ -41,7 +41,10 @@ import {
   type JobLocation,
   type StudyLocation,
 } from "@/lib/ontario-international-student";
-import { saveOntarioInternationalStudentScore } from "@/lib/ontario-international-student-storage";
+import {
+  getOntarioInternationalStudentScoreOnce,
+  saveOntarioInternationalStudentScore,
+} from "@/lib/ontario-international-student-storage";
 import { setDashboardCardVisible, subscribeDashboardPreferences } from "@/lib/dashboard-preferences";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -257,6 +260,7 @@ export default function OntarioInternationalStudentCalculatorPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [hasCalculated, setHasCalculated] = useState(false);
   const [showOnDashboard, setShowOnDashboard] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
@@ -268,26 +272,67 @@ export default function OntarioInternationalStudentCalculatorPage() {
     });
   }, [user]);
 
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid) return;
+
+    let cancelled = false;
+    void getOntarioInternationalStudentScoreOnce(uid).then((doc) => {
+      if (cancelled || !doc) return;
+      setInput(doc.input);
+      setResult(doc.result);
+      setSaved(true);
+      setHasCalculated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
   const updateInput = (partial: Partial<OntarioInternationalStudentInput>) => {
     setInput((prev) => ({ ...prev, ...partial }));
     setResult(initialResult);
     setSaved(false);
+    setHasCalculated(false);
   };
 
   const handleCalculate = () => {
     setLoading(true);
     setResult(initialResult);
+    setSaved(false);
     requestAnimationFrame(() => {
-      try {
-        setResult(calculateOntarioInternationalStudent(input));
-      } finally {
-        setLoading(false);
-      }
+      void (async () => {
+        try {
+          const output = calculateOntarioInternationalStudent(input);
+          setResult(output);
+          setHasCalculated(true);
+
+          if (user?.uid) {
+            setSaving(true);
+            const { error } = await saveOntarioInternationalStudentScore(user.uid, input, output);
+            if (error) {
+              setSaved(false);
+              toast({
+                variant: "destructive",
+                title: "Score calculated",
+                description: `Could not save to profile: ${error}`,
+              });
+            } else {
+              setSaved(true);
+              void setDashboardCardVisible(user.uid, "showOntarioInternationalStudent", true);
+            }
+          }
+        } finally {
+          setSaving(false);
+          setLoading(false);
+        }
+      })();
     });
   };
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user || !hasCalculated) return;
     setSaving(true);
     const { error } = await saveOntarioInternationalStudentScore(user.uid, input, result);
     setSaving(false);
@@ -458,7 +503,7 @@ export default function OntarioInternationalStudentCalculatorPage() {
             <span className="text-muted-foreground text-lg ml-2">/ {result.maxScore}</span>
             {user && (
               <div className="mt-4 flex flex-col items-center gap-2">
-                <Button variant="outline" size="sm" disabled={saving} onClick={handleSave}>
+                <Button variant="outline" size="sm" disabled={saving || !hasCalculated} onClick={handleSave}>
                   {saving ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : saved ? (

@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -69,6 +69,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
 
   const SidebarLayout = ({ children: mainContent }: { children: React.ReactNode }) => {
     const pathname = usePathname();
+    const searchParams = useSearchParams();
     const { setOpenMobile } = useSidebar();
     const { toast } = useToast();
 
@@ -93,9 +94,11 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
     };
 
     const currentPage = navItems.find(item => isRouteActive(pathname, item.href));
+    const isCalculatorRoute = pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator");
     const pageTitle = currentPage ? currentPage.label : (pathname.startsWith("/crs-calculator") ? "CRS Calculator" : pathname.startsWith("/ontario-indemand-calculator") ? "Ontario In-Demand Skills" : pathname.startsWith("/ontario-international-student-calculator") ? "Ontario International Student" : pathname.startsWith("/ontario-foreign-worker-calculator") ? "Ontario Foreign Worker" : "");
-    const HeaderIcon = (pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator")) ? Calculator : (currentPage?.icon ?? null);
-    const showBackToScoreCalculator = pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator");
+    const HeaderIcon = isCalculatorRoute ? Calculator : (currentPage?.icon ?? null);
+    const calculatorBackHref = searchParams.get("from") === "dashboard" ? "/dashboard" : "/score-calculator";
+    const calculatorBackLabel = calculatorBackHref === "/dashboard" ? "Back to Dashboard" : "Back to Score Calculator";
 
     const isEmailVerified = user?.emailVerified ?? false;
 
@@ -179,11 +182,11 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                   <SidebarTrigger className="lg:hidden">
                     <Menu />
                   </SidebarTrigger>
-                  {showBackToScoreCalculator && (
+                  {isCalculatorRoute && (
                     <Link
-                      href="/score-calculator"
+                      href={calculatorBackHref}
                       className="flex items-center justify-center rounded-xl p-1.5 hover:bg-accent/10 hover:text-accent transition-colors"
-                      aria-label="Back to Score Calculator"
+                      aria-label={calculatorBackLabel}
                     >
                       <ArrowLeft className="h-5 w-5" />
                     </Link>

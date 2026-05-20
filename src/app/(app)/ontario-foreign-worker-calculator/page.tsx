@@ -37,7 +37,10 @@ import {
   type OfficialLanguages,
   type JobLocation,
 } from "@/lib/ontario-foreign-worker";
-import { saveOntarioForeignWorkerScore } from "@/lib/ontario-foreign-worker-storage";
+import {
+  getOntarioForeignWorkerScoreOnce,
+  saveOntarioForeignWorkerScore,
+} from "@/lib/ontario-foreign-worker-storage";
 import { setDashboardCardVisible, subscribeDashboardPreferences } from "@/lib/dashboard-preferences";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -166,6 +169,7 @@ export default function OntarioForeignWorkerCalculatorPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [hasCalculated, setHasCalculated] = useState(false);
   const [showOnDashboard, setShowOnDashboard] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
@@ -177,26 +181,67 @@ export default function OntarioForeignWorkerCalculatorPage() {
     });
   }, [user]);
 
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid) return;
+
+    let cancelled = false;
+    void getOntarioForeignWorkerScoreOnce(uid).then((doc) => {
+      if (cancelled || !doc) return;
+      setInput(doc.input);
+      setResult(doc.result);
+      setSaved(true);
+      setHasCalculated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
   const updateInput = (partial: Partial<OntarioForeignWorkerInput>) => {
     setInput((prev) => ({ ...prev, ...partial }));
     setResult(initialResult);
     setSaved(false);
+    setHasCalculated(false);
   };
 
   const handleCalculate = () => {
     setLoading(true);
     setResult(initialResult);
+    setSaved(false);
     requestAnimationFrame(() => {
-      try {
-        setResult(calculateOntarioForeignWorker(input));
-      } finally {
-        setLoading(false);
-      }
+      void (async () => {
+        try {
+          const output = calculateOntarioForeignWorker(input);
+          setResult(output);
+          setHasCalculated(true);
+
+          if (user?.uid) {
+            setSaving(true);
+            const { error } = await saveOntarioForeignWorkerScore(user.uid, input, output);
+            if (error) {
+              setSaved(false);
+              toast({
+                variant: "destructive",
+                title: "Score calculated",
+                description: `Could not save to profile: ${error}`,
+              });
+            } else {
+              setSaved(true);
+              void setDashboardCardVisible(user.uid, "showOntarioForeignWorker", true);
+            }
+          }
+        } finally {
+          setSaving(false);
+          setLoading(false);
+        }
+      })();
     });
   };
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user || !hasCalculated) return;
     setSaving(true);
     const { error } = await saveOntarioForeignWorkerScore(user.uid, input, result);
     setSaving(false);
@@ -419,7 +464,7 @@ export default function OntarioForeignWorkerCalculatorPage() {
             <span className="text-muted-foreground text-lg ml-2">/ {result.maxScore}</span>
             {user && (
               <div className="mt-4 flex flex-col items-center gap-2">
-                <Button variant="outline" size="sm" disabled={saving} onClick={handleSave}>
+                <Button variant="outline" size="sm" disabled={saving || !hasCalculated} onClick={handleSave}>
                   {saving ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : saved ? (

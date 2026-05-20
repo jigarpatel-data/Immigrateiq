@@ -34,7 +34,10 @@ import {
   type EarningsHistory,
   type JobLocation,
 } from "@/lib/ontario-indemand";
-import { saveOntarioIndemandScore } from "@/lib/ontario-indemand-storage";
+import {
+  getOntarioIndemandScoreOnce,
+  saveOntarioIndemandScore,
+} from "@/lib/ontario-indemand-storage";
 import { setDashboardCardVisible, subscribeDashboardPreferences } from "@/lib/dashboard-preferences";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -126,6 +129,7 @@ export default function OntarioIndemandCalculatorPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [hasCalculated, setHasCalculated] = useState(false);
   const [showOnDashboard, setShowOnDashboard] = useState(true);
   const { user } = useAuth();
   const { toast } = useToast();
@@ -137,27 +141,67 @@ export default function OntarioIndemandCalculatorPage() {
     });
   }, [user]);
 
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid) return;
+
+    let cancelled = false;
+    void getOntarioIndemandScoreOnce(uid).then((doc) => {
+      if (cancelled || !doc) return;
+      setInput(doc.input);
+      setResult(doc.result);
+      setSaved(true);
+      setHasCalculated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
   const updateInput = (partial: Partial<OntarioIndemandInput>) => {
     setInput((prev) => ({ ...prev, ...partial }));
     setResult(initialResult);
     setSaved(false);
+    setHasCalculated(false);
   };
 
   const handleCalculate = () => {
     setLoading(true);
     setResult(initialResult);
+    setSaved(false);
     requestAnimationFrame(() => {
-      try {
-        const output = calculateOntarioIndemand(input);
-        setResult(output);
-      } finally {
-        setLoading(false);
-      }
+      void (async () => {
+        try {
+          const output = calculateOntarioIndemand(input);
+          setResult(output);
+          setHasCalculated(true);
+
+          if (user?.uid) {
+            setSaving(true);
+            const { error } = await saveOntarioIndemandScore(user.uid, input, output);
+            if (error) {
+              setSaved(false);
+              toast({
+                variant: "destructive",
+                title: "Score calculated",
+                description: `Could not save to profile: ${error}`,
+              });
+            } else {
+              setSaved(true);
+              void setDashboardCardVisible(user.uid, "showOntarioIndemand", true);
+            }
+          }
+        } finally {
+          setSaving(false);
+          setLoading(false);
+        }
+      })();
     });
   };
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user || !hasCalculated) return;
     setSaving(true);
     const { error } = await saveOntarioIndemandScore(user.uid, input, result);
     setSaving(false);
@@ -401,7 +445,7 @@ export default function OntarioIndemandCalculatorPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={saving}
+                    disabled={saving || !hasCalculated}
                     onClick={handleSave}
                   >
                     {saving ? (

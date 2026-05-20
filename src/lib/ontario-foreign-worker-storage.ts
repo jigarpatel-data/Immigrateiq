@@ -5,7 +5,7 @@
 
 import { db } from "@/lib/firebase";
 import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
-import { doc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import type { Timestamp } from "firebase/firestore";
 import type {
   OntarioForeignWorkerInput,
@@ -38,6 +38,21 @@ export async function saveOntarioForeignWorkerScore(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to save Ontario Foreign Worker score";
     return { error: message };
+  }
+}
+
+export async function getOntarioForeignWorkerScoreOnce(
+  userId: string
+): Promise<OntarioForeignWorkerScoreDocument | null> {
+  if (!db || !userId) return null;
+
+  try {
+    const docRef = doc(db, "customers", userId, "ontarioForeginworkerstream", DOC_ID);
+    const snapshot = await getDoc(docRef);
+    if (!snapshot.exists()) return null;
+    return snapshot.data() as OntarioForeignWorkerScoreDocument;
+  } catch {
+    return null;
   }
 }
 

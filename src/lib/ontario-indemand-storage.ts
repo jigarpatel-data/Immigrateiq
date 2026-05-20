@@ -5,7 +5,7 @@
 
 import { db } from "@/lib/firebase";
 import { notifyFirestoreListenerError } from "@/lib/firestore-listener-errors";
-import { doc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import type { Timestamp } from "firebase/firestore";
 import type { OntarioIndemandInput, OntarioIndemandOutput } from "@/lib/ontario-indemand";
 
@@ -35,6 +35,21 @@ export async function saveOntarioIndemandScore(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to save Ontario In-Demand score";
     return { error: message };
+  }
+}
+
+export async function getOntarioIndemandScoreOnce(
+  userId: string
+): Promise<OntarioIndemandScoreDocument | null> {
+  if (!db || !userId) return null;
+
+  try {
+    const docRef = doc(db, "customers", userId, "ontarioIndemandScore", DOC_ID);
+    const snapshot = await getDoc(docRef);
+    if (!snapshot.exists()) return null;
+    return snapshot.data() as OntarioIndemandScoreDocument;
+  } catch {
+    return null;
   }
 }
 
