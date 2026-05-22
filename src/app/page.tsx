@@ -96,7 +96,7 @@ function HeroSearch({ user }: { user: import("firebase/auth").User | null }) {
     if (user) {
       router.push(`/chatbot?q=${encodeURIComponent(q)}`);
     } else {
-      router.push(`/auth?redirect_to=chatbot&q=${encodeURIComponent(q)}`);
+      router.push(`/signin/auth?redirect_to=chatbot&q=${encodeURIComponent(q)}`);
     }
   };
 
@@ -136,7 +136,7 @@ export default function HomePage() {
   const router = useRouter();
 
   const premiumCheckoutPath =
-    "/auth?tab=signup&redirect_to=checkout&plan=premium";
+    "/signup/auth?redirect_to=checkout&plan=premium";
 
   const onCheckout = async () => {
     if (!app) {
@@ -190,7 +190,7 @@ export default function HomePage() {
             </Link>
             <div className="hidden items-center gap-2 md:flex">
                 <Button variant="ghost" size="sm" asChild className="text-foreground/70 hover:text-foreground hover:bg-white/5">
-                    <Link href="/auth">Sign In</Link>
+                    <Link href="/signin/auth">Sign In</Link>
                 </Button>
                 <Button variant="accent" size="sm" asChild className="rounded-full px-5">
                     <Link href="/#pricing">Get Started</Link>
@@ -207,7 +207,7 @@ export default function HomePage() {
                     <SheetContent side="right" className="bg-background text-foreground border-border/40">
                         <nav className="flex flex-col gap-6 text-lg font-medium mt-10">
                             <SheetClose asChild>
-                                <Link href="/auth" className="text-muted-foreground transition-colors hover:text-foreground">
+                                <Link href="/signin/auth" className="text-muted-foreground transition-colors hover:text-foreground">
                                     Sign In
                                 </Link>
                             </SheetClose>
@@ -347,7 +347,7 @@ export default function HomePage() {
                                 </ul>
                             </CardContent>
                             <CardFooter>
-                                <Link href="/auth?tab=signup&redirect_to=checkout&plan=basic" className="w-full">
+                                <Link href="/signup/auth?redirect_to=checkout&plan=basic" className="w-full">
                                     <Button className="w-full rounded-full" variant="secondary">Get Basic</Button>
                                 </Link>
                             </CardFooter>

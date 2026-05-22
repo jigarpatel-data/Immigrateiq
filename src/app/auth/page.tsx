@@ -1,25 +1,26 @@
-import { Suspense } from "react";
-import { AuthForm } from "@/components/auth-form";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 
-export default function AuthPage() {
-  return (
-    <div className="flex items-center justify-center w-full min-h-screen bg-sidebar-background text-sidebar-foreground">
-      <div className="flex-1 flex flex-col justify-center items-center p-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="flex justify-center flex-col items-center gap-4">
-            <Link href="/" className="flex flex-col items-center gap-2 text-center">
-              <h1 className="text-2xl font-bold">Immigrateiq</h1>
-            </Link>
-            <p className="text-muted-foreground text-center">
-              Welcome! Please sign in or create an account to continue.
-            </p>
-          </div>
-          <Suspense fallback={<div className="text-center text-sm text-muted-foreground py-8">Loading…</div>}>
-            <AuthForm />
-          </Suspense>
-        </div>
-      </div>
-    </div>
-  );
+type AuthPageProps = {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function AuthPage({ searchParams }: AuthPageProps) {
+  const params = new URLSearchParams();
+  const resolvedSearchParams = await searchParams;
+
+  Object.entries(resolvedSearchParams ?? {}).forEach(([key, value]) => {
+    if (Array.isArray(value)) {
+      value.forEach((item) => params.append(key, item));
+      return;
+    }
+    if (value !== undefined) {
+      params.set(key, value);
+    }
+  });
+
+  const targetPath =
+    params.get("redirect_to") === "checkout" ? "/signup/auth" : "/signin/auth";
+  const queryString = params.toString();
+
+  redirect(queryString ? `${targetPath}?${queryString}` : targetPath);
 }

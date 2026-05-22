@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -10,16 +10,13 @@ import { Input } from "@/components/ui/input";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -29,7 +26,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { CustomGoogleIcon } from "@/components/icons";
-import { Loader2, Info, Eye, EyeOff, CheckCircle, GraduationCap } from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   handleSignIn,
@@ -41,10 +38,7 @@ import {
 import { setSessionCookie } from "@/lib/session";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
-import { cn } from "@/lib/utils";
 import { getCheckoutUrl } from "@/lib/stripe";
-import type { User } from "firebase/auth";
 import { app } from "@/lib/firebase";
 
 const signUpSchema = z.object({
@@ -68,9 +62,12 @@ const passwordResetSchema = z.object({
     email: z.string().email({ message: "Please enter a valid email address." }),
 });
 
-export function AuthForm() {
+type AuthFormProps = {
+  mode?: "signin" | "signup";
+};
+
+export function AuthForm({ mode = "signin" }: AuthFormProps) {
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("login");
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
@@ -78,6 +75,7 @@ export function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectToCheckout = searchParams.get("redirect_to") === "checkout";
+  const showSignupTabs = mode === "signup";
   const checkoutPlan = searchParams.get("plan") === "basic" ? "basic" : "premium";
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
@@ -95,31 +93,19 @@ export function AuthForm() {
     defaultValues: { email: "" },
   });
 
-  const password = signUpForm.watch("password");
-
-  const passwordRequirements = useMemo(() => {
-    const p = password || '';
-    return [
-      { id: 'length', text: 'At least 8 characters long', met: p.length >= 8 },
-      { id: 'number-symbol', text: 'A number (0-9) and a symbol', met: /[0-9]/.test(p) && /[^a-zA-Z0-9]/.test(p) },
-      { id: 'case', text: 'Lowercase (a-z) & uppercase (A-Z)', met: /[a-z]/.test(p) && /[A-Z]/.test(p) },
-    ];
-  }, [password]);
-
   useEffect(() => {
-    if (searchParams.get("tab") !== "signup") return;
-    if (!redirectToCheckout) {
+    if (searchParams.get("tab") === "signup" && !showSignupTabs) {
       router.replace("/#pricing");
-      return;
     }
-    setActiveTab("signup");
-  }, [searchParams, redirectToCheckout, router]);
+  }, [searchParams, showSignupTabs, router]);
 
   const checkoutBannerMessage = redirectToCheckout
     ? checkoutPlan === "basic"
-      ? "Sign in or create an account to subscribe to Basic ($1/mo)."
-      : "Sign in or create an account to subscribe to Premium ($5/mo)."
+      ? "You have selected the Basic plan ($1/mo)."
+      : "You have selected the Premium plan ($5/mo)."
     : null;
+  const queryString = searchParams.toString();
+  const signUpHref = queryString ? `/signup/auth?${queryString}` : "/signup/auth";
 
   const navigateAfterAuth = async () => {
     const redirectTo = searchParams.get("redirect_to");
@@ -264,28 +250,85 @@ export function AuthForm() {
   return (
     <>
     <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => {
-          if (value === "signup" && !redirectToCheckout) {
-            router.replace("/#pricing");
-            return;
-          }
-          setActiveTab(value);
-        }}
-        className="w-full"
-      >
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Login</TabsTrigger>
-          <TabsTrigger value="signup">Sign Up</TabsTrigger>
-        </TabsList>
-        <TabsContent value="login">
+      {showSignupTabs ? (
+        <div className="w-full">
           <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
             {checkoutBannerMessage && (
-                <div className="mb-4 text-center text-sm p-3 bg-muted rounded-md text-muted-foreground">
-                    <p>{checkoutBannerMessage}</p>
-                </div>
+              <div className="mb-4 text-center text-sm p-3 bg-muted rounded-md text-muted-foreground">
+                <p>{checkoutBannerMessage}</p>
+              </div>
             )}
+            <Form {...signUpForm}>
+              <form onSubmit={signUpForm.handleSubmit(onSignUpSubmit)} className="space-y-4">
+                <FormField
+                  control={signUpForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="m@example.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={signUpForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Input type={showSignUpPassword ? "text" : "password"} {...field} />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="absolute inset-y-0 right-0 h-full px-3 text-muted-foreground"
+                            onClick={() => setShowSignUpPassword((prev) => !prev)}
+                          >
+                            {showSignUpPassword ? <EyeOff className="h-5 w-5"/> : <Eye className="h-5 w-5"/>}
+                          </Button>
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Sign Up
+                </Button>
+              </form>
+            </Form>
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">Or sign up with</span>
+              </div>
+            </div>
+            <Button variant="outline" className="w-full" onClick={onGoogleSignIn} disabled={loading}>
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CustomGoogleIcon className="mr-2 h-5 w-5" />}
+              Google
+            </Button>
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+              Have any account?{" "}
+              <Link href="/signin/auth" className="font-medium text-foreground underline underline-offset-2">
+                Sign in
+              </Link>
+            </p>
+            <p className="mt-3 text-center text-xs text-muted-foreground px-1 leading-relaxed">
+              By creating an account, you agree to the Terms of Service and Privacy Policy.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="w-full">
+          <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
             <Form {...loginForm}>
               <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                 <FormField
@@ -306,13 +349,8 @@ export function AuthForm() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <div className="flex items-center justify-between">
-                        <FormLabel>Password</FormLabel>
-                        <AlertDialogTrigger asChild>
-                           <Button variant="link" type="button" className="text-xs h-auto p-0 text-muted-foreground">Forgot Password?</Button>
-                        </AlertDialogTrigger>
-                      </div>
-                       <FormControl>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
                         <div className="relative">
                           <Input type={showLoginPassword ? "text" : "password"} {...field} />
                           <Button
@@ -326,6 +364,11 @@ export function AuthForm() {
                           </Button>
                         </div>
                       </FormControl>
+                      <div className="flex justify-end">
+                        <AlertDialogTrigger asChild>
+                          <Button variant="link" type="button" className="text-xs h-auto p-0 text-muted-foreground">Forgot Password?</Button>
+                        </AlertDialogTrigger>
+                      </div>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -348,91 +391,14 @@ export function AuthForm() {
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CustomGoogleIcon className="mr-2 h-5 w-5" />}
               Google
             </Button>
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+              Don&apos;t have an account?{" "}
+              <Link href={redirectToCheckout ? signUpHref : "/#pricing"} className="font-medium text-foreground underline underline-offset-2">
+                Sign up
+              </Link>
+            </p>
           </div>
-        </TabsContent>
-        <TabsContent value="signup">
-            <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
-              {checkoutBannerMessage && (
-                  <div className="mb-4 text-center text-sm p-3 bg-muted rounded-md text-muted-foreground">
-                      <p>{checkoutBannerMessage}</p>
-                  </div>
-              )}
-              <Form {...signUpForm}>
-                <form onSubmit={signUpForm.handleSubmit(onSignUpSubmit)} className="space-y-4">
-                  <FormField
-                    control={signUpForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input type="email" placeholder="m@example.com" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={signUpForm.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <div className="relative">
-                            <Input type={showSignUpPassword ? "text" : "password"} {...field} />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="absolute inset-y-0 right-0 h-full px-3 text-muted-foreground"
-                              onClick={() => setShowSignUpPassword((prev) => !prev)}
-                            >
-                              {showSignUpPassword ? <EyeOff className="h-5 w-5"/> : <Eye className="h-5 w-5"/>}
-                            </Button>
-                          </div>
-                        </FormControl>
-                         <div className="text-xs text-muted-foreground space-y-1 pt-1">
-                          {passwordRequirements.map((req) => (
-                            <div key={req.id} className={cn("flex items-center gap-2", req.met && "text-green-500")}>
-                               <CheckCircle className={cn("h-4 w-4", req.met ? "opacity-100" : "opacity-50")} />
-                               <span>{req.text}</span>
-                            </div>
-                          ))}
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" className="w-full" disabled={loading}>
-                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Sign Up
-                  </Button>
-                </form>
-              </Form>
-              <div className="relative my-4">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-muted-foreground">Or sign up with</span>
-                </div>
-              </div>
-              <Button variant="outline" className="w-full" onClick={onGoogleSignIn} disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CustomGoogleIcon className="mr-2 h-5 w-5" />}
-                Google
-              </Button>
-            </div>
-        </TabsContent>
-      </Tabs>
-      {!redirectToCheckout && (
-        <p className="mt-4 text-center text-xs text-muted-foreground px-1 leading-relaxed">
-          Click{" "}
-          <Link href="/#pricing" className="underline underline-offset-2 text-foreground">
-            Pricing
-          </Link>{" "}
-          to see plans and subscribe.
-        </p>
+        </div>
       )}
       <AlertDialogContent>
         <Form {...passwordResetForm}>

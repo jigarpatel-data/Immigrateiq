@@ -85,7 +85,11 @@ const protectedPaths = [
     "/profile",
 ];
 
-const publicPaths = ["/", "/auth"];
+const publicPaths = ["/", "/auth", "/signin/auth", "/signup/auth"];
+
+function isAuthPath(pathname: string): boolean {
+  return pathname.startsWith("/auth") || pathname.startsWith("/signin/auth") || pathname.startsWith("/signup/auth");
+}
 
 function hasAuthSessionCookie(): boolean {
   if (typeof document === "undefined") return false;
@@ -196,10 +200,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
 
     if (!user && pathIsProtected && !hasAuthSessionCookie()) {
-      router.replace("/auth");
+      router.replace("/signin/auth");
     }
     
-    if (user && pathname.startsWith("/auth")) {
+    if (user && isAuthPath(pathname)) {
       const params = new URLSearchParams(window.location.search);
       const redirectTo = params.get("redirect_to");
 
@@ -217,7 +221,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user, loading, router, pathname]);
 
   const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
-  const onAuthPage = pathname.startsWith("/auth");
+  const onAuthPage = isAuthPath(pathname);
   const awaitingFirebase = hasAuthSessionCookie() && !user && !onAuthPage;
 
   if (loading || awaitingFirebase) {

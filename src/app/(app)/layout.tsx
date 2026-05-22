@@ -62,7 +62,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
   const onSignOut = async () => {
     await clearSessionCookie();
     await handleSignOut();
-    router.push('/auth');
+    router.push('/signin/auth');
   }
 
   const visibleNavItems = user ? navItems.filter(item => !item.hidden) : [];
@@ -168,7 +168,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                 </div>
               ) : (
                  <div className="w-full flex flex-col gap-2 p-2">
-                  <Link href="/auth">
+                  <Link href="/signin/auth">
                     <Button variant="accent" className="w-full rounded-full">Sign In</Button>
                   </Link>
                 </div>
