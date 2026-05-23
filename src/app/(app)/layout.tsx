@@ -30,15 +30,23 @@ import {
   PanelLeft,
   Menu,
   User,
-  GraduationCap,
   MailWarning,
-  CreditCard,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { handleSignOut, resendVerificationEmail } from "@/lib/auth";
 import { clearSessionCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { db } from "@/lib/firebase";
+import { doc, setDoc } from "firebase/firestore";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -65,13 +73,19 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
     router.push('/signin/auth');
   }
 
-  const visibleNavItems = user ? navItems.filter(item => !item.hidden) : [];
+  const visibleNavItems = user ? navItems : [];
 
   const SidebarLayout = ({ children: mainContent }: { children: React.ReactNode }) => {
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { setOpenMobile } = useSidebar();
     const { toast } = useToast();
+    const [isEmailVerified, setIsEmailVerified] = React.useState(user?.emailVerified ?? false);
+    const [isCheckingVerification, setIsCheckingVerification] = React.useState(false);
+
+    React.useEffect(() => {
+      setIsEmailVerified(user?.emailVerified ?? false);
+    }, [user]);
 
     const handleLinkClick = () => {
       setOpenMobile(false);
@@ -93,14 +107,49 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
         }
     };
 
+    const handleCheckVerification = async () => {
+      if (!user) return;
+
+      setIsCheckingVerification(true);
+      try {
+        await user.reload();
+        setIsEmailVerified(user.emailVerified);
+        if (db) {
+          await setDoc(
+            doc(db, "customers", user.uid),
+            { emailVerified: user.emailVerified },
+            { merge: true }
+          );
+        }
+
+        if (user.emailVerified) {
+          toast({
+            title: "Email verified",
+            description: "Thanks for verifying your email.",
+          });
+        } else {
+          toast({
+            title: "Email not verified yet",
+            description: "Open the verification link in your inbox, then try again.",
+          });
+        }
+      } catch {
+        toast({
+          variant: "destructive",
+          title: "Could not check email",
+          description: "Please try again in a moment.",
+        });
+      } finally {
+        setIsCheckingVerification(false);
+      }
+    };
+
     const currentPage = navItems.find(item => isRouteActive(pathname, item.href));
     const isCalculatorRoute = pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator");
     const pageTitle = currentPage ? currentPage.label : (pathname.startsWith("/crs-calculator") ? "CRS Calculator" : pathname.startsWith("/ontario-indemand-calculator") ? "Ontario In-Demand Skills" : pathname.startsWith("/ontario-international-student-calculator") ? "Ontario International Student" : pathname.startsWith("/ontario-foreign-worker-calculator") ? "Ontario Foreign Worker" : "");
     const HeaderIcon = isCalculatorRoute ? Calculator : (currentPage?.icon ?? null);
     const calculatorBackHref = searchParams.get("from") === "dashboard" ? "/dashboard" : "/score-calculator";
     const calculatorBackLabel = calculatorBackHref === "/dashboard" ? "Back to Dashboard" : "Back to Score Calculator";
-
-    const isEmailVerified = user?.emailVerified ?? false;
 
     return (
       <>
@@ -134,19 +183,6 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
             </SidebarMenu>
           </SidebarContent>
           <SidebarFooter>
-              {user && !isEmailVerified && (
-                  <div className="p-2 group-data-[collapsible=icon]:p-1">
-                      <div className="bg-yellow-100 dark:bg-yellow-900/50 border-l-4 border-yellow-500 text-yellow-800 dark:text-yellow-300 p-3 rounded-xl">
-                          <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                              <MailWarning className="h-5 w-5 shrink-0" />
-                              <div className="text-xs group-data-[collapsible=icon]:hidden">
-                                  <p className="font-semibold">Verify your email</p>
-                                  <Button variant="link" size="sm" className="h-auto p-0 text-current underline" onClick={handleResendVerification}>Resend Email</Button>
-                              </div>
-                          </div>
-                      </div>
-                  </div>
-              )}
               {user ? (
                 <div className="w-full flex flex-col gap-2 p-2">
                    <Link href="/profile" onClick={handleLinkClick} className="w-full">
@@ -214,6 +250,30 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
             </main>
           </div>
         </SidebarInset>
+        <AlertDialog open={Boolean(user && !isEmailVerified)}>
+          <AlertDialogContent className="max-w-md text-center sm:text-center">
+            <AlertDialogHeader className="items-center text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300">
+                <MailWarning className="h-7 w-7" />
+              </div>
+              <AlertDialogTitle className="text-2xl">Verify your email</AlertDialogTitle>
+              <AlertDialogDescription className="text-base leading-relaxed">
+                We sent a verification link to {user?.email ?? "your email"}. Please verify your email before continuing.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="gap-2 sm:flex-col sm:space-x-0">
+              <Button onClick={handleCheckVerification} disabled={isCheckingVerification} className="w-full">
+                {isCheckingVerification ? "Checking..." : "I verified my email"}
+              </Button>
+              <Button variant="outline" onClick={handleResendVerification} className="w-full">
+                Resend verification email
+              </Button>
+              <Button variant="ghost" onClick={onSignOut} className="w-full text-muted-foreground">
+                Sign out
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </>
     );
   };

@@ -1,5 +1,5 @@
 
-import { auth } from "./firebase";
+import { auth, db } from "./firebase";
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -11,14 +11,32 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
   sendEmailVerification,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
+  getAdditionalUserInfo,
   updateProfile,
+  type ActionCodeSettings,
   type User
 } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
 
 type AuthResult = {
   user?: User | null;
   error?: string | null;
 };
+
+export type EmailLinkPendingAuth = {
+  email: string;
+  mode: "signin" | "signup";
+  displayName?: string;
+  redirectTo?: "checkout" | "chatbot";
+  plan?: "basic" | "premium";
+  q?: string;
+  createdAt: number;
+};
+
+export const EMAIL_LINK_PENDING_AUTH_KEY = "immigrateiq.emailLinkAuth";
 
 /** Maps Firebase Auth error codes to clearer messages (especially network / config issues). */
 function formatAuthError(error: unknown): string {
@@ -41,6 +59,9 @@ function formatAuthError(error: unknown): string {
       return "This domain is not allowed for sign-in. Add it in Firebase Console → Authentication → Settings → Authorized domains.";
     case "auth/operation-not-allowed":
       return "This sign-in method is not enabled. Enable Email/Password or Google in Firebase Console → Authentication → Sign-in method.";
+    case "auth/invalid-action-code":
+    case "auth/expired-action-code":
+      return "This sign-in link is invalid or expired. Please request a new link.";
     case "auth/too-many-requests":
       return "Too many attempts. Wait a few minutes and try again.";
     case "auth/user-disabled":
@@ -50,11 +71,122 @@ function formatAuthError(error: unknown): string {
   }
 }
 
-export async function handleSignUp(email: string, password: string): Promise<AuthResult> {
+function storageAvailable(): boolean {
+  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+}
+
+export function savePendingEmailLinkAuth(pending: EmailLinkPendingAuth) {
+  if (!storageAvailable()) return;
+  window.localStorage.setItem(EMAIL_LINK_PENDING_AUTH_KEY, JSON.stringify(pending));
+}
+
+export function readPendingEmailLinkAuth(): EmailLinkPendingAuth | null {
+  if (!storageAvailable()) return null;
+  const raw = window.localStorage.getItem(EMAIL_LINK_PENDING_AUTH_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<EmailLinkPendingAuth>;
+    if (typeof parsed.email !== "string" || typeof parsed.mode !== "string") return null;
+    if (parsed.mode !== "signin" && parsed.mode !== "signup") return null;
+    return {
+      email: parsed.email,
+      mode: parsed.mode,
+      displayName: typeof parsed.displayName === "string" ? parsed.displayName : undefined,
+      redirectTo: parsed.redirectTo === "checkout" || parsed.redirectTo === "chatbot" ? parsed.redirectTo : undefined,
+      plan: parsed.plan === "basic" || parsed.plan === "premium" ? parsed.plan : undefined,
+      q: typeof parsed.q === "string" ? parsed.q : undefined,
+      createdAt: typeof parsed.createdAt === "number" ? parsed.createdAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingEmailLinkAuth() {
+  if (!storageAvailable()) return;
+  window.localStorage.removeItem(EMAIL_LINK_PENDING_AUTH_KEY);
+}
+
+function buildEmailLinkContinueUrl(pending: EmailLinkPendingAuth): string {
+  const url = new URL("/auth/email-link", window.location.origin);
+  url.searchParams.set("auth_mode", pending.mode);
+  if (pending.redirectTo) url.searchParams.set("redirect_to", pending.redirectTo);
+  if (pending.plan) url.searchParams.set("plan", pending.plan);
+  if (pending.q) url.searchParams.set("q", pending.q);
+  return url.toString();
+}
+
+export async function sendEmailSignInLink(
+  pending: Omit<EmailLinkPendingAuth, "createdAt">
+): Promise<{ error: string | null }> {
+  if (!auth) return { error: "Firebase is not configured." };
+  if (typeof window === "undefined") return { error: "Email link sign-in is only available in the browser." };
+
+  const nextPending: EmailLinkPendingAuth = {
+    ...pending,
+    email: pending.email.trim(),
+    displayName: pending.displayName?.trim(),
+    createdAt: Date.now(),
+  };
+  const actionCodeSettings: ActionCodeSettings = {
+    url: buildEmailLinkContinueUrl(nextPending),
+    handleCodeInApp: true,
+  };
+
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    await sendSignInLinkToEmail(auth, nextPending.email, actionCodeSettings);
+    savePendingEmailLinkAuth(nextPending);
+    return { error: null };
+  } catch (error: unknown) {
+    return { error: formatAuthError(error) };
+  }
+}
+
+export function isEmailSignInLink(link: string): boolean {
+  if (!auth) return false;
+  return isSignInWithEmailLink(auth, link);
+}
+
+export async function completeEmailLinkSignIn(
+  email: string,
+  link: string
+): Promise<{ user?: User | null; isNewUser?: boolean; error?: string | null }> {
+  if (!auth) return { error: "Firebase is not configured." };
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    const result = await signInWithEmailLink(auth, email.trim(), link);
+    const additionalUserInfo = getAdditionalUserInfo(result);
+    return { user: result.user, isNewUser: additionalUserInfo?.isNewUser ?? false, error: null };
+  } catch (error: unknown) {
+    return { error: formatAuthError(error) };
+  }
+}
+
+export async function handleSignUp(email: string, password: string, displayName?: string): Promise<AuthResult> {
   if (!auth) return { error: "Firebase is not configured." };
   try {
     await setPersistence(auth, browserLocalPersistence);
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const name = displayName?.trim();
+    if (name) {
+      await updateProfile(userCredential.user, { displayName: name });
+      if (db) {
+        try {
+          await setDoc(
+            doc(db, "customers", userCredential.user.uid),
+            {
+              displayName: name,
+              email: userCredential.user.email ?? email,
+              emailVerified: userCredential.user.emailVerified,
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          console.warn("[handleSignUp] customers/{uid} name write failed:", err);
+        }
+      }
+    }
     // Send verification email but don't block login
     await sendEmailVerification(userCredential.user);
     return { user: userCredential.user, error: null };
@@ -135,6 +267,14 @@ export async function handleProfileUpdate(profileData: { displayName?: string; p
     }
     try {
         await updateProfile(auth.currentUser, profileData);
+        const name = profileData.displayName?.trim();
+        if (name && db) {
+            await setDoc(
+                doc(db, "customers", auth.currentUser.uid),
+                { name },
+                { merge: true }
+            );
+        }
         await auth.currentUser.getIdToken(true);
         return { error: null };
     } catch (error: unknown) {

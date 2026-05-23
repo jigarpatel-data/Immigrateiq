@@ -11,7 +11,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { CheckCircle, BarChart, Search, Bot, BookUser, Star, Menu, ArrowUpRight, Loader2 } from "lucide-react";
+import { CheckCircle, BarChart, Search, Bot, BookUser, Star, Menu, ArrowUpRight } from "lucide-react";
 import placeholderImages from "@/lib/placeholder-images.json";
 import { Footer } from "@/components/footer";
 import { useState } from "react";
@@ -22,11 +22,8 @@ import {
   SheetClose
 } from "@/components/ui/sheet";
 import { TypedText } from "@/components/typed-text";
-import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
-import { app } from "@/lib/firebase";
-import { getCheckoutUrl } from "@/lib/stripe";
 
 const features = [
     { icon: <CheckCircle className="h-5 w-5 text-accent shrink-0" />, text: "Personalized PR eligibility checker" },
@@ -130,51 +127,10 @@ function HeroSearch({ user }: { user: import("firebase/auth").User | null }) {
 
 export default function HomePage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
-  const { toast } = useToast();
   const { user } = useAuth();
-  const router = useRouter();
 
   const premiumCheckoutPath =
     "/signup/auth?redirect_to=checkout&plan=premium";
-
-  const onCheckout = async () => {
-    if (!app) {
-      toast({
-        variant: "destructive",
-        title: "Checkout unavailable",
-        description: "Firebase is not configured.",
-      });
-      return;
-    }
-    const priceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
-    if (!priceId) {
-      toast({
-        variant: "destructive",
-        title: "Checkout unavailable",
-        description: "Add NEXT_PUBLIC_STRIPE_PRICE_ID in your environment.",
-      });
-      return;
-    }
-    if (!user) {
-      router.push(premiumCheckoutPath);
-      return;
-    }
-    setIsCheckoutLoading(true);
-    try {
-      const url = await getCheckoutUrl(app, priceId);
-      window.location.assign(url);
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Could not start checkout.";
-      toast({
-        variant: "destructive",
-        title: "Checkout failed",
-        description: message,
-      });
-    } finally {
-      setIsCheckoutLoading(false);
-    }
-  };
 
 
   return (
@@ -371,10 +327,11 @@ export default function HomePage() {
                                 </ul>
                             </CardContent>
                             <CardFooter>
-                              <Button onClick={onCheckout} disabled={isCheckoutLoading} variant="accent" className="w-full rounded-full">
-                                {isCheckoutLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Go Premium
-                              </Button>
+                              <Link href={premiumCheckoutPath} className="w-full">
+                                <Button variant="accent" className="w-full rounded-full">
+                                  Go Premium
+                                </Button>
+                              </Link>
                             </CardFooter>
                         </Card>
                     </div>

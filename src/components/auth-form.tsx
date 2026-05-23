@@ -33,6 +33,7 @@ import {
   handleSignUp,
   handleGoogleSignIn,
   handlePasswordReset,
+  sendEmailSignInLink,
   waitForFirebaseUser,
 } from "@/lib/auth";
 import { setSessionCookie } from "@/lib/session";
@@ -41,8 +42,12 @@ import Link from "next/link";
 import { getCheckoutUrl } from "@/lib/stripe";
 import { app } from "@/lib/firebase";
 
+const nameSchema = z.string().trim().min(1, { message: "Name is required." }).max(80, { message: "Name must be no more than 80 characters long." });
+const emailSchema = z.string().email({ message: "Invalid email address." });
+
 const signUpSchema = z.object({
-  email: z.string().email({ message: "Invalid email address." }),
+  name: nameSchema,
+  email: emailSchema,
   password: z
     .string()
     .min(8, { message: "Password must be at least 8 characters long." })
@@ -54,7 +59,7 @@ const signUpSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email({ message: "Invalid email address." }),
+  email: emailSchema,
   password: z.string().min(1, { message: "Password is required." }),
 });
 
@@ -69,6 +74,8 @@ type AuthFormProps = {
 export function AuthForm({ mode = "signin" }: AuthFormProps) {
   const [loading, setLoading] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [isEmailLinkSentDialogOpen, setIsEmailLinkSentDialogOpen] = useState(false);
+  const [emailLinkSentMessage, setEmailLinkSentMessage] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const { toast } = useToast();
@@ -85,7 +92,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
 
   const signUpForm = useForm<z.infer<typeof signUpSchema>>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { name: "", email: "", password: "" },
   });
   
   const passwordResetForm = useForm<z.infer<typeof passwordResetSchema>>({
@@ -185,7 +192,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
   const onSignUpSubmit = async (values: z.infer<typeof signUpSchema>) => {
     setLoading(true);
     try {
-      const { error, user } = await handleSignUp(values.email, values.password);
+      const { error, user } = await handleSignUp(values.email, values.password, values.name);
       if (error) {
         toast({
           title: "Sign Up Failed",
@@ -199,6 +206,81 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onSendSignInLink = async () => {
+    const email = loginForm.getValues("email");
+    const parsedEmail = emailSchema.safeParse(email);
+    if (!parsedEmail.success) {
+      loginForm.setError("email", { message: parsedEmail.error.issues[0]?.message ?? "Invalid email address." });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const redirectTo = searchParams.get("redirect_to");
+      const { error } = await sendEmailSignInLink({
+        email: parsedEmail.data,
+        mode: "signin",
+        redirectTo: redirectTo === "checkout" || redirectTo === "chatbot" ? redirectTo : undefined,
+        plan: redirectTo === "checkout" ? checkoutPlan : undefined,
+        q: searchParams.get("q")?.trim() || undefined,
+      });
+
+      if (error) {
+        toast({
+          title: "Could not send sign-in link",
+          description: error,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setEmailLinkSentMessage("We sent you a secure sign-in link. Open it from your email to continue.");
+      setIsEmailLinkSentDialogOpen(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onSendSignUpLink = async () => {
+    const name = signUpForm.getValues("name");
+    const email = signUpForm.getValues("email");
+    const parsedName = nameSchema.safeParse(name);
+    const parsedEmail = emailSchema.safeParse(email);
+
+    if (!parsedName.success) {
+      signUpForm.setError("name", { message: parsedName.error.issues[0]?.message ?? "Name is required." });
+    }
+    if (!parsedEmail.success) {
+      signUpForm.setError("email", { message: parsedEmail.error.issues[0]?.message ?? "Invalid email address." });
+    }
+    if (!parsedName.success || !parsedEmail.success) return;
+
+    setLoading(true);
+    try {
+      const { error } = await sendEmailSignInLink({
+        email: parsedEmail.data,
+        mode: "signup",
+        displayName: parsedName.data,
+        redirectTo: redirectToCheckout ? "checkout" : undefined,
+        plan: checkoutPlan,
+      });
+
+      if (error) {
+        toast({
+          title: "Could not send sign-up link",
+          description: error,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setEmailLinkSentMessage("We sent you a secure link to create your account. Open it from your email to continue.");
+      setIsEmailLinkSentDialogOpen(true);
     } finally {
       setLoading(false);
     }
@@ -262,6 +344,19 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
               <form onSubmit={signUpForm.handleSubmit(onSignUpSubmit)} className="space-y-4">
                 <FormField
                   control={signUpForm.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Name</FormLabel>
+                      <FormControl>
+                        <Input type="text" placeholder="Your name" autoComplete="name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={signUpForm.control}
                   name="email"
                   render={({ field }) => (
                     <FormItem>
@@ -300,6 +395,9 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Sign Up
+                </Button>
+                <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={onSendSignUpLink}>
+                  Email me a sign-up link
                 </Button>
               </form>
             </Form>
@@ -377,6 +475,9 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Login
                 </Button>
+                <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={onSendSignInLink}>
+                  Email me a sign-in link
+                </Button>
               </form>
             </Form>
             <div className="relative my-4">
@@ -443,6 +544,21 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
             </AlertDialogFooter>
           </form>
         </Form>
+      </AlertDialogContent>
+    </AlertDialog>
+    <AlertDialog open={isEmailLinkSentDialogOpen} onOpenChange={setIsEmailLinkSentDialogOpen}>
+      <AlertDialogContent className="max-w-md text-center sm:text-center">
+        <AlertDialogHeader className="items-center text-center">
+          <AlertDialogTitle className="text-2xl">Check your email</AlertDialogTitle>
+          <AlertDialogDescription className="text-base leading-relaxed">
+            {emailLinkSentMessage}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="sm:justify-center">
+          <Button type="button" onClick={() => setIsEmailLinkSentDialogOpen(false)}>
+            Got it
+          </Button>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     </>

@@ -6,7 +6,6 @@ import type { User } from "firebase/auth";
 import { usePathname, useRouter } from "next/navigation";
 import { initAuthListener } from "@/lib/auth";
 import { db } from "@/lib/firebase";
-import { clearSessionCookie } from "@/lib/session";
 import {
   collection,
   doc,
@@ -91,6 +90,10 @@ function isAuthPath(pathname: string): boolean {
   return pathname.startsWith("/auth") || pathname.startsWith("/signin/auth") || pathname.startsWith("/signup/auth");
 }
 
+function isEmailLinkAuthPath(pathname: string): boolean {
+  return pathname.startsWith("/auth/email-link");
+}
+
 function hasAuthSessionCookie(): boolean {
   if (typeof document === "undefined") return false;
   return document.cookie.split(";").some((c) => c.trim().startsWith("__auth_session="));
@@ -117,7 +120,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(authUser);
       if (!authUser) {
         setSubscription(null);
-        void clearSessionCookie();
       }
       setLoading(false);
     });
@@ -131,7 +133,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       try {
         await setDoc(
           doc(db, "customers", user.uid),
-          { email: user.email ?? null },
+          {
+            email: user.email ?? null,
+            emailVerified: user.emailVerified,
+          },
           { merge: true }
         );
       } catch (err) {
@@ -203,7 +208,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       router.replace("/signin/auth");
     }
     
-    if (user && isAuthPath(pathname)) {
+    if (user && isAuthPath(pathname) && !isEmailLinkAuthPath(pathname)) {
       const params = new URLSearchParams(window.location.search);
       const redirectTo = params.get("redirect_to");
 
