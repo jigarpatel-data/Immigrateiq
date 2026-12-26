@@ -36,7 +36,7 @@ export type EmailLinkPendingAuth = {
   createdAt: number;
 };
 
-export const EMAIL_LINK_PENDING_AUTH_KEY = "immigrateiq.emailLinkAuth";
+export const EMAIL_LINK_PENDING_AUTH_KEY = "nextstop.emailLinkAuth";
 
 /** Maps Firebase Auth error codes to clearer messages (especially network / config issues). */
 function formatAuthError(error: unknown): string {

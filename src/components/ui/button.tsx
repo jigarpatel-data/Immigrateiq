@@ -13,12 +13,20 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-input bg-background hover:bg-accent/10 hover:text-accent-foreground",
+          "border border-input bg-background hover:bg-accent/15 hover:text-foreground hover:border-accent/50",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent/10 hover:text-accent-foreground",
+        ghost: "hover:bg-accent/15 hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         accent: "bg-accent text-accent-foreground hover:bg-accent/90",
+        accentSoft:
+          "border border-accent/50 bg-accent/10 text-accent hover:bg-accent/15 hover:border-accent/70",
+        /** Hex-style: thin muted border, transparent fill */
+        hexOutline:
+          "border border-white/15 bg-transparent text-landing-muted hover:border-white/25 hover:bg-white/[0.03] hover:text-foreground",
+        /** Hex-style highlight CTA: luminous light border, soft dark fill */
+        hexHighlight:
+          "border border-accent/70 bg-white/[0.04] text-foreground shadow-[0_0_20px_-8px_hsl(var(--accent)/0.55)] hover:bg-white/[0.07] hover:border-accent",
       },
       size: {
         default: "h-10 px-4 py-2",

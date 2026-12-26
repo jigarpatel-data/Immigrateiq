@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { SESSION_COOKIE_NAME } from "@/lib/session-constants";
 
 const protectedPaths = [
   "/dashboard",
   "/draw-tracker",
   "/program-tracker",
+  "/program-finder",
   "/score-calculator",
   "/crs-calculator",
-  "/ontario-indemand-calculator",
-  "/ontario-international-student-calculator",
-  "/ontario-foreign-worker-calculator",
+  "/crs-ai-calculator",
+  "/ontario-workforce-priority-calculator",
+  "/ontario-workforce-priority-ai-calculator",
+  "/bc-skills-immigration-calculator",
   "/chatbot",
   "/faq",
   "/profile",
@@ -21,10 +24,17 @@ function isProtected(pathname: string): boolean {
   );
 }
 
-export function middleware(request: NextRequest) {
-  const session = request.cookies.get("__auth_session");
+/** Reject forgeable flag cookies ("1"); require JWT-shaped Firebase session cookie. */
+function isLikelyFirebaseSessionCookie(value: string | undefined): boolean {
+  if (!value || value === "1" || value.length < 100) return false;
+  const parts = value.split(".");
+  return parts.length === 3 && parts.every((p) => p.length > 0);
+}
 
-  if (!session && isProtected(request.nextUrl.pathname)) {
+export function middleware(request: NextRequest) {
+  const session = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+  if (isProtected(request.nextUrl.pathname) && !isLikelyFirebaseSessionCookie(session)) {
     return NextResponse.redirect(new URL("/signin/auth", request.url));
   }
 }

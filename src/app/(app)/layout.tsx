@@ -29,6 +29,7 @@ import {
   LogOut,
   PanelLeft,
   Menu,
+  Route,
   User,
   MailWarning,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { handleSignOut, resendVerificationEmail } from "@/lib/auth";
 import { clearSessionCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { BrandMark } from "@/components/brand-mark";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
@@ -52,6 +54,7 @@ const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/draw-tracker", icon: GanttChart, label: "Draw Tracker" },
   { href: "/program-tracker", icon: ClipboardList, label: "Program Tracker" },
+  { href: "/program-finder", icon: Route, label: "Program Finder" },
   { href: "/score-calculator", icon: Calculator, label: "Score Calculator" },
   { href: "/chatbot", icon: Bot, label: "AI Assistant" },
   { href: "/faq", icon: HelpCircle, label: "FAQ" },
@@ -145,8 +148,25 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
     };
 
     const currentPage = navItems.find(item => isRouteActive(pathname, item.href));
-    const isCalculatorRoute = pathname.startsWith("/crs-calculator") || pathname.startsWith("/ontario-indemand-calculator") || pathname.startsWith("/ontario-international-student-calculator") || pathname.startsWith("/ontario-foreign-worker-calculator");
-    const pageTitle = currentPage ? currentPage.label : (pathname.startsWith("/crs-calculator") ? "CRS Calculator" : pathname.startsWith("/ontario-indemand-calculator") ? "Ontario In-Demand Skills" : pathname.startsWith("/ontario-international-student-calculator") ? "Ontario International Student" : pathname.startsWith("/ontario-foreign-worker-calculator") ? "Ontario Foreign Worker" : "");
+    const isCalculatorRoute =
+      pathname.startsWith("/crs-calculator") ||
+      pathname.startsWith("/crs-ai-calculator") ||
+      pathname.startsWith("/ontario-workforce-priority-calculator") ||
+      pathname.startsWith("/ontario-workforce-priority-ai-calculator") ||
+      pathname.startsWith("/bc-skills-immigration-calculator");
+    const pageTitle = currentPage
+      ? currentPage.label
+      : pathname.startsWith("/crs-ai-calculator")
+        ? "CRS AI Interview"
+        : pathname.startsWith("/crs-calculator")
+          ? "CRS Calculator"
+          : pathname.startsWith("/ontario-workforce-priority-ai-calculator")
+            ? "Ontario Workforce Priority AI"
+            : pathname.startsWith("/ontario-workforce-priority-calculator")
+              ? "Ontario Workforce Priority"
+              : pathname.startsWith("/bc-skills-immigration-calculator")
+                ? "BC Skills Immigration"
+                : "";
     const HeaderIcon = isCalculatorRoute ? Calculator : (currentPage?.icon ?? null);
     const calculatorBackHref = searchParams.get("from") === "dashboard" ? "/dashboard" : "/score-calculator";
     const calculatorBackLabel = calculatorBackHref === "/dashboard" ? "Back to Dashboard" : "Back to Score Calculator";
@@ -157,7 +177,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
           <SidebarHeader className="h-14 flex items-center p-0 border-b border-sidebar-border group-data-[collapsible=icon]:justify-center">
              <div className="flex items-center justify-between w-full h-full px-4 group-data-[collapsible=icon]:justify-center">
                 <Link href="/dashboard" className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
-                   <span className="font-bold text-lg tracking-tight">Immigrateiq</span>
+                   <BrandMark className="text-lg" />
                 </Link>
                 <SidebarTrigger>
                   <PanelLeft />

@@ -63,12 +63,6 @@ function setSessionCache(userId: string, messages: ChatMessage[]): void {
   sessionCache.set(userId, cloneMessages(messages.slice(-MAX_MESSAGES)));
 }
 
-/** Session hit — synchronous read for instant restore after page navigation. */
-export function getNocChatSessionCache(userId: string): ChatMessage[] | null {
-  if (!sessionCache.has(userId)) return null;
-  return cloneMessages(sessionCache.get(userId)!);
-}
-
 /**
  * Prefer session memory; fall back to localStorage and warm the session cache.
  */
@@ -80,11 +74,6 @@ export function hydrateNocChatMessages(userId: string): ChatMessage[] {
   const fromLocal = loadNocChatMessagesFromLocalStorage(userId);
   setSessionCache(userId, fromLocal);
   return cloneMessages(fromLocal);
-}
-
-/** @deprecated Use hydrateNocChatMessages — kept for compatibility. */
-export function loadNocChatMessages(userId: string): ChatMessage[] {
-  return hydrateNocChatMessages(userId);
 }
 
 export function saveNocChatMessages(messages: ChatMessage[], userId: string): void {

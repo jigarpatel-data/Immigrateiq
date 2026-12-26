@@ -1,10 +1,9 @@
 import type { DashboardCardPreferences } from "@/lib/dashboard-preferences";
 import type { CrsScoreDocument } from "@/lib/crs-storage";
-import type { OntarioIndemandScoreDocument } from "@/lib/ontario-indemand-storage";
-import type { OntarioInternationalStudentScoreDocument } from "@/lib/ontario-international-student-storage";
-import type { OntarioForeignWorkerScoreDocument } from "@/lib/ontario-foreign-worker-storage";
+import type { OntarioWorkforcePriorityScoreDocument } from "@/lib/ontario-workforce-priority-storage";
+import type { BcSkillsImmigrationScoreDocument } from "@/lib/bc-skills-immigration-storage";
 
-const STASH_KEY_PREFIX = "immigrateiq:dashboard:v1";
+const STASH_KEY_PREFIX = "nextstop:dashboard:v3";
 /** Latest Express Entry draw — refresh in background after TTL. */
 const LATEST_DRAW_MAX_AGE_MS = 1000 * 60 * 10;
 /** Scores / prefs / UI — valid for the browser session tab. */
@@ -20,10 +19,11 @@ export type DashboardStashSnapshot = {
   ontarioTableOpen: boolean;
   latestDraw: DashboardLatestDraw | null;
   crsScore: CrsScoreDocument | null;
+  crsAiScore: CrsScoreDocument | null;
   hypotheticalScore: CrsScoreDocument | null;
-  ontarioScore: OntarioIndemandScoreDocument | null;
-  ontarioStudentScore: OntarioInternationalStudentScoreDocument | null;
-  ontarioForeignWorkerScore: OntarioForeignWorkerScoreDocument | null;
+  owpsScore: OntarioWorkforcePriorityScoreDocument | null;
+  owpsAiScore: OntarioWorkforcePriorityScoreDocument | null;
+  bcSiScore: BcSkillsImmigrationScoreDocument | null;
   dashboardPrefs: DashboardCardPreferences;
   /** True when cached scores/prefs are still valid (instant paint). */
   hasValidScores: boolean;
@@ -32,17 +32,18 @@ export type DashboardStashSnapshot = {
 };
 
 type DashboardStashPayload = {
-  v: 1;
+  v: 3;
   savedAt: number;
   userId: string;
   ontarioTableOpen: boolean;
   latestDraw: DashboardLatestDraw | null;
   latestDrawSavedAt: number;
   crsScore: CrsScoreDocument | null;
+  crsAiScore: CrsScoreDocument | null;
   hypotheticalScore: CrsScoreDocument | null;
-  ontarioScore: OntarioIndemandScoreDocument | null;
-  ontarioStudentScore: OntarioInternationalStudentScoreDocument | null;
-  ontarioForeignWorkerScore: OntarioForeignWorkerScoreDocument | null;
+  owpsScore: OntarioWorkforcePriorityScoreDocument | null;
+  owpsAiScore: OntarioWorkforcePriorityScoreDocument | null;
+  bcSiScore: BcSkillsImmigrationScoreDocument | null;
   dashboardPrefs: DashboardCardPreferences;
 };
 
@@ -51,9 +52,9 @@ const sessionCache = new Map<string, DashboardStashPayload>();
 const DEFAULT_PREFS: DashboardCardPreferences = {
   showCurrentCrs: true,
   showHypotheticalCrs: true,
-  showOntarioIndemand: true,
-  showOntarioInternationalStudent: true,
-  showOntarioForeignWorker: true,
+  showOntarioWorkforcePriority: true,
+  showOntarioWorkforcePriorityAi: true,
+  showBcSkillsImmigration: true,
 };
 
 function storageKey(userId: string): string {
@@ -66,16 +67,16 @@ function isPrefs(value: unknown): value is DashboardCardPreferences {
   return (
     typeof p.showCurrentCrs === "boolean" &&
     typeof p.showHypotheticalCrs === "boolean" &&
-    typeof p.showOntarioIndemand === "boolean" &&
-    typeof p.showOntarioInternationalStudent === "boolean" &&
-    typeof p.showOntarioForeignWorker === "boolean"
+    typeof p.showOntarioWorkforcePriority === "boolean" &&
+    typeof p.showOntarioWorkforcePriorityAi === "boolean" &&
+    typeof p.showBcSkillsImmigration === "boolean"
   );
 }
 
 function parsePayload(raw: string, userId: string): DashboardStashPayload | null {
   try {
     const parsed = JSON.parse(raw) as DashboardStashPayload;
-    if (parsed.v !== 1 || parsed.userId !== userId) return null;
+    if (parsed.v !== 3 || parsed.userId !== userId) return null;
     if (!isPrefs(parsed.dashboardPrefs)) return null;
     return parsed;
   } catch {
@@ -94,10 +95,11 @@ function toSnapshot(payload: DashboardStashPayload, now = Date.now()): Dashboard
     ontarioTableOpen: payload.ontarioTableOpen,
     latestDraw: hasValidLatestDraw ? payload.latestDraw : null,
     crsScore: hasValidScores ? payload.crsScore : null,
+    crsAiScore: hasValidScores ? (payload.crsAiScore ?? null) : null,
     hypotheticalScore: hasValidScores ? payload.hypotheticalScore : null,
-    ontarioScore: hasValidScores ? payload.ontarioScore : null,
-    ontarioStudentScore: hasValidScores ? payload.ontarioStudentScore : null,
-    ontarioForeignWorkerScore: hasValidScores ? payload.ontarioForeignWorkerScore : null,
+    owpsScore: hasValidScores ? payload.owpsScore : null,
+    owpsAiScore: hasValidScores ? payload.owpsAiScore : null,
+    bcSiScore: hasValidScores ? (payload.bcSiScore ?? null) : null,
     dashboardPrefs: hasValidScores ? payload.dashboardPrefs : DEFAULT_PREFS,
     hasValidScores,
     hasValidLatestDraw,
@@ -131,10 +133,11 @@ export type DashboardStashWrite = Partial<{
   ontarioTableOpen: boolean;
   latestDraw: DashboardLatestDraw | null;
   crsScore: CrsScoreDocument | null;
+  crsAiScore: CrsScoreDocument | null;
   hypotheticalScore: CrsScoreDocument | null;
-  ontarioScore: OntarioIndemandScoreDocument | null;
-  ontarioStudentScore: OntarioInternationalStudentScoreDocument | null;
-  ontarioForeignWorkerScore: OntarioForeignWorkerScoreDocument | null;
+  owpsScore: OntarioWorkforcePriorityScoreDocument | null;
+  owpsAiScore: OntarioWorkforcePriorityScoreDocument | null;
+  bcSiScore: BcSkillsImmigrationScoreDocument | null;
   dashboardPrefs: DashboardCardPreferences;
 }>;
 
@@ -147,14 +150,15 @@ export function writeDashboardStash(userId: string, patch: DashboardStashWrite):
     patch.latestDraw !== undefined &&
     patch.ontarioTableOpen === undefined &&
     patch.crsScore === undefined &&
+    patch.crsAiScore === undefined &&
     patch.hypotheticalScore === undefined &&
-    patch.ontarioScore === undefined &&
-    patch.ontarioStudentScore === undefined &&
-    patch.ontarioForeignWorkerScore === undefined &&
+    patch.owpsScore === undefined &&
+    patch.owpsAiScore === undefined &&
+    patch.bcSiScore === undefined &&
     patch.dashboardPrefs === undefined;
 
   const next: DashboardStashPayload = {
-    v: 1,
+    v: 3,
     savedAt: onlyLatestDraw && existing ? existing.savedAt : now,
     userId,
     ontarioTableOpen: patch.ontarioTableOpen ?? existing?.ontarioTableOpen ?? true,
@@ -162,19 +166,16 @@ export function writeDashboardStash(userId: string, patch: DashboardStashWrite):
     latestDrawSavedAt:
       patch.latestDraw !== undefined ? now : (existing?.latestDrawSavedAt ?? 0),
     crsScore: patch.crsScore !== undefined ? patch.crsScore : (existing?.crsScore ?? null),
+    crsAiScore:
+      patch.crsAiScore !== undefined ? patch.crsAiScore : (existing?.crsAiScore ?? null),
     hypotheticalScore:
       patch.hypotheticalScore !== undefined
         ? patch.hypotheticalScore
         : (existing?.hypotheticalScore ?? null),
-    ontarioScore: patch.ontarioScore !== undefined ? patch.ontarioScore : (existing?.ontarioScore ?? null),
-    ontarioStudentScore:
-      patch.ontarioStudentScore !== undefined
-        ? patch.ontarioStudentScore
-        : (existing?.ontarioStudentScore ?? null),
-    ontarioForeignWorkerScore:
-      patch.ontarioForeignWorkerScore !== undefined
-        ? patch.ontarioForeignWorkerScore
-        : (existing?.ontarioForeignWorkerScore ?? null),
+    owpsScore: patch.owpsScore !== undefined ? patch.owpsScore : (existing?.owpsScore ?? null),
+    owpsAiScore:
+      patch.owpsAiScore !== undefined ? patch.owpsAiScore : (existing?.owpsAiScore ?? null),
+    bcSiScore: patch.bcSiScore !== undefined ? patch.bcSiScore : (existing?.bcSiScore ?? null),
     dashboardPrefs: patch.dashboardPrefs ?? existing?.dashboardPrefs ?? DEFAULT_PREFS,
   };
 
@@ -198,6 +199,18 @@ export function clearDashboardStash(userId: string): void {
   }
 }
 
+/** Clear all cached dashboard snapshots (e.g. on sign-out). */
 export function clearAllDashboardSessionCaches(): void {
   sessionCache.clear();
+  if (typeof window === "undefined") return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith(STASH_KEY_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) sessionStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
 }

@@ -1,14 +1,26 @@
-
-import type {Metadata} from 'next';
-import './globals.css';
-import { Toaster } from "@/components/ui/toaster"
-import { AuthProvider } from '@/hooks/use-auth';
+import type { Metadata } from "next";
+import { Inter, Outfit } from "next/font/google";
+import "./globals.css";
+import { Toaster } from "@/components/ui/toaster";
+import { AuthProvider } from "@/hooks/use-auth";
 import { FirestoreListenerErrorToast } from "@/components/firestore-listener-error-toast";
 import "@/lib/env";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-brand",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: 'Immigrateiq',
-  description: 'Simplifying Immigration for Canada',
+  title: "Next Stop",
+  description: "Simplifying Immigration for Canada",
 };
 
 export default function RootLayout({
@@ -17,17 +29,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" translate="no" className='dark'>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-      </head>
+    <html
+      lang="en"
+      translate="no"
+      className={`dark ${inter.variable} ${outfit.variable}`}
+    >
       <body className="font-body antialiased">
-          <AuthProvider>
-            {children}
-            <FirestoreListenerErrorToast />
-          </AuthProvider>
+        <AuthProvider>
+          {children}
+          <FirestoreListenerErrorToast />
+        </AuthProvider>
         <Toaster />
       </body>
     </html>

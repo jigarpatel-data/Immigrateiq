@@ -3,50 +3,37 @@
 import Link from "next/link";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Lock } from "lucide-react";
 
 const calculators = [
   {
     title: "CRS Calculator",
     description: "Calculate your Comprehensive Ranking System score for Express Entry.",
     href: "/crs-calculator",
-    available: true,
   },
   {
-    title: "Ontario: Employer Job Offer In-Demand Skills Stream",
-    description: "Estimate your EOI points for the Ontario In-Demand Skills stream.",
-    href: "/ontario-indemand-calculator",
-    available: true,
+    title: "CRS AI Interview",
+    description:
+      "Premium conversational CRS interview — same questions as the form, with AI help when you get stuck.",
+    href: "/crs-ai-calculator?mode=interview",
+    premium: true,
   },
   {
-    title: "Ontario: International Student Stream",
-    description: "Estimate your EOI points for the Ontario International Student stream.",
-    href: "/ontario-international-student-calculator",
-    available: true,
+    title: "Ontario Workforce Priority Stream",
+    description:
+      "Estimate your EOI points for the Ontario Workforce Priority stream (job offer or self-employed physician).",
+    href: "/ontario-workforce-priority-calculator",
   },
   {
-    title: "Ontario: Foreign Worker Stream",
-    description: "Estimate your EOI points for the Ontario Foreign Worker stream.",
-    href: "/ontario-foreign-worker-calculator",
-    available: true,
+    title: "BC Skills Immigration",
+    description:
+      "Calculate your BC PNP Skills Immigration registration score (up to 200 points) across human capital and economic factors.",
+    href: "/bc-skills-immigration-calculator",
   },
-  {
-    title: "Ontario PNP Calculator",
-    description: "Estimate your eligibility for other Ontario Provincial Nominee Program streams.",
-    href: "#",
-    available: false,
-  },
-  {
-    title: "BC PNP Calculator",
-    description: "Estimate your eligibility for British Columbia Provincial Nominee Program.",
-    href: "#",
-    available: false,
-  },
+  // Note: /ontario-workforce-priority-ai-calculator is kept intact but intentionally hidden from the hub.
 ];
 
 export default function ScoreCalculatorPage() {
@@ -62,39 +49,23 @@ export default function ScoreCalculatorPage() {
         {calculators.map((calc) => (
           <Card
             key={calc.title}
-            className={
-              calc.available
-                ? "hover:border-primary/50 hover:shadow-md transition-all cursor-pointer flex flex-col"
-                : "opacity-75 flex flex-col"
-            }
+            className="hover:border-primary/50 hover:shadow-md transition-all cursor-pointer flex flex-col"
           >
-            {calc.available ? (
-              <Link href={calc.href}>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg">
-                    {calc.title}
-                  </CardTitle>
-                  <CardDescription className="text-sm leading-relaxed">
-                    {calc.description}
-                  </CardDescription>
-                </CardHeader>
-              </Link>
-            ) : (
-              <>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    {calc.title}
-                    <Lock className="h-4 w-4 text-muted-foreground" />
-                  </CardTitle>
-                  <CardDescription className="text-sm leading-relaxed">
-                    {calc.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <span className="text-sm text-muted-foreground">Coming soon</span>
-                </CardContent>
-              </>
-            )}
+            <Link href={calc.href}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg flex items-center gap-2 flex-wrap">
+                  {calc.title}
+                  {calc.premium ? (
+                    <span className="text-xs font-normal rounded-md bg-primary/15 text-primary px-1.5 py-0.5">
+                      Premium
+                    </span>
+                  ) : null}
+                </CardTitle>
+                <CardDescription className="text-sm leading-relaxed">
+                  {calc.description}
+                </CardDescription>
+              </CardHeader>
+            </Link>
           </Card>
         ))}
       </div>

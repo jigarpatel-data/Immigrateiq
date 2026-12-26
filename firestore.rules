@@ -1,44 +1,87 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // The collection name should be `customers`, not `users`.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Only allow clients to write profile/contact fields — never billing fields.
+    function customerClientKeysAllowed() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['email', 'emailVerified', 'displayName', 'name']);
+    }
+
+    function customerCreateKeysAllowed() {
+      return request.resource.data.keys()
+        .hasOnly(['email', 'emailVerified', 'displayName', 'name']);
+    }
+
+    function isAllowedCheckoutUrl(url) {
+      return url is string && (
+        url.matches('https://[a-zA-Z0-9._~:/?#\\[\\]@!$&\'()*+,;%=-]+') ||
+        url.matches('http://localhost(:[0-9]+)?(/.*)?') ||
+        url.matches('http://127\\.0\\.0\\.1(:[0-9]+)?(/.*)?')
+      );
+    }
+
+    function isKnownPriceId(price) {
+      return price is string && price.matches('price_[A-Za-z0-9]+');
+    }
+
     match /customers/{uid} {
-      allow read: if request.auth.uid == uid;
-      // Stripe extension + checkout: client may create/update own customer root doc (e.g. email) before checkout_sessions.
-      allow create, update: if request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && customerCreateKeysAllowed();
+      allow update: if isOwner(uid) && customerClientKeysAllowed();
 
       match /checkout_sessions/{id} {
-        allow read, write: if request.auth.uid == uid;
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasAll(['mode', 'price', 'success_url', 'cancel_url'])
+          && request.resource.data.mode == 'subscription'
+          && isKnownPriceId(request.resource.data.price)
+          && isAllowedCheckoutUrl(request.resource.data.success_url)
+          && isAllowedCheckoutUrl(request.resource.data.cancel_url);
+        // Stripe extension (Admin SDK) updates url/error; clients must not.
+        allow update, delete: if false;
       }
       match /subscriptions/{id} {
-        allow read: if request.auth.uid == uid;
+        allow read: if isOwner(uid);
       }
       match /payments/{id} {
-        allow read: if request.auth.uid == uid;
+        allow read: if isOwner(uid);
       }
       match /crsScore/{docId} {
-        allow read, write: if request.auth.uid == uid;
+        allow read, write: if isOwner(uid);
+      }
+      match /owpsScore/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /bcSkillsImmigrationScore/{docId} {
+        allow read, write: if isOwner(uid);
       }
       match /ontarioIndemandScore/{docId} {
-        allow read, write: if request.auth.uid == uid;
+        allow read, write: if isOwner(uid);
       }
       match /ontarioInternationalStudentStream/{docId} {
-        allow read, write: if request.auth.uid == uid;
+        allow read, write: if isOwner(uid);
       }
       match /ontarioForeginworkerstream/{docId} {
-        allow read, write: if request.auth.uid == uid;
+        allow read, write: if isOwner(uid);
       }
-      // Dashboard card visibility (which Ontario score cards to show)
       match /dashboardPreferences/{docId} {
-        allow read, write: if request.auth.uid == uid;
+        allow read, write: if isOwner(uid);
+      }
+      // AI interview sessions are written via Admin SDK; allow owner read for debugging / future client hydrate.
+      match /scoreInterviews/{docId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
       }
     }
 
     match /products/{productId} {
       allow read: if true;
-      // Bootstrap doc for Stripe extension checkout (see products/shipping_countries in extension docs).
-      allow create, update: if request.auth != null
-        && productId == 'shipping_countries';
+      // Seed shipping_countries via Admin / scripts only — clients must not mutate.
+      allow create, update, delete: if false;
 
       match /prices/{id} {
         allow read: if true;

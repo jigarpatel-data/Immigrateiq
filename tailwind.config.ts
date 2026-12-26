@@ -11,8 +11,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
+        body: ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
+        headline: ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
+        brand: ['var(--font-brand)', 'Outfit', 'system-ui', 'sans-serif'],
         code: ['monospace'],
       },
       fontSize: {
@@ -51,6 +52,11 @@ export default {
         accent: {
           DEFAULT: 'hsl(var(--accent) / <alpha-value>)',
           foreground: 'hsl(var(--accent-foreground))',
+        },
+        landing: {
+          muted: 'hsl(var(--landing-muted) / <alpha-value>)',
+          check: 'hsl(var(--landing-check) / <alpha-value>)',
+          highlight: 'hsl(var(--landing-highlight) / <alpha-value>)',
         },
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',

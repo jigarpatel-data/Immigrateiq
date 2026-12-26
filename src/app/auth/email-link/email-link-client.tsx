@@ -92,7 +92,7 @@ export function EmailLinkClient() {
     }
 
     clearPendingEmailLinkAuth();
-    await setSessionCookie();
+    await setSessionCookie(await result.user.getIdToken());
     await waitForFirebaseUser();
 
     if (redirectTo === "checkout") {

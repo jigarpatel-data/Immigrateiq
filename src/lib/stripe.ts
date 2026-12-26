@@ -89,37 +89,21 @@ export const getCheckoutUrl = async (
     { merge: true }
   );
 
-  // Persist selected plan tier as soon as checkout starts.
-  // Access is still enforced by active/trialing subscription status elsewhere.
+  // plan_tier is written only by Stripe webhooks / Admin — not by the client.
   const selectedPlanTier = inferPlanTierFromPriceId(priceId);
-  if (selectedPlanTier) {
-    await setDoc(
-      doc(db, "customers", userId),
-      { plan_tier: selectedPlanTier },
-      { merge: true }
-    );
-  }
 
-  // Stripe extension passes shipping_address_collection to Stripe; empty allowed_countries breaks
-  // session creation. Ensure products/shipping_countries exists + request collection on the session.
-  try {
-    await setDoc(
-      doc(db, "products", "shipping_countries"),
-      { allowed_countries: ["CA", "US"] },
-      { merge: true }
-    );
-  } catch (e: unknown) {
-    const code = (e as { code?: string })?.code;
-    const msg = e instanceof Error ? e.message : String(e);
-    if (code === "permission-denied" || /permission/i.test(msg)) {
-      throw new Error(
-        "Firestore blocked writing products/shipping_countries. Deploy the latest firestore.rules (npm run deploy:rules), then try again."
-      );
-    }
-    throw e;
-  }
+  // products/shipping_countries must be seeded via Admin (see scripts/seed-shipping-countries.ts).
+  // Clients can no longer write it (firestore.rules).
 
   const checkoutOrigin = resolveCheckoutOrigin();
+
+  const allowedPrices = [
+    process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim(),
+    process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC?.trim(),
+  ].filter(Boolean) as string[];
+  if (!allowedPrices.includes(priceId)) {
+    throw new Error("Invalid price selected.");
+  }
 
   const checkoutSessionRef = collection(
     db,

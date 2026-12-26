@@ -49,50 +49,6 @@ export function escapeIlikePattern(token: string): string {
   return `%${token.replace(/%/g, "\\%").replace(/_/g, "\\_")}%`;
 }
 
-// ─── Haiku job title extractor ────────────────────────────────────────────────
-
-const HAIKU_JOB_TITLE_SYSTEM = `You extract job titles from user messages and expand them with 
-key synonyms. Reply with ONLY the job title and 2-3 common 
-alternate titles separated by commas.
-No explanation, no punctuation at end, no extra words.
-
-If the user message includes a "Previous conversation" block, the last line under "Current user message"
-may be a short follow-up — infer the occupation from the prior turns (e.g. "that role", "same job", "TEER for that").
-
-Examples:
-User: "personal support worker"
-You: personal support worker, home support worker, caregiver, home care aide
-
-User: "nurse working in ICU"
-You: registered nurse, RN, critical care nurse
-
-User: "software engineer at a startup"
-You: software developer, programmer, application developer
-
-User: "I drive trucks long haul"
-You: transport truck driver, long haul driver, truck driver
-
-User: "welder in a factory"
-You: welder, industrial welder, arc welder
-
-User: "fixing cars at a garage"
-You: automotive service technician, mechanic, auto mechanic
-
-User: "teaching kids in elementary school"
-You: elementary school teacher, primary school teacher
-
-User: "I help elderly people bathe and dress"
-You: personal support worker, home support worker, caregiver
-
-User: "PSW in long term care"
-You: personal support worker, home support worker, caregiver
-
-User: "RN in hospital"
-You: registered nurse, critical care nurse, staff nurse
-
-If you cannot identify a job title, return the most relevant 
-occupation keywords only. Never return more than 15 words total.`;
-
 function extractAnthropicMessageText(raw: unknown): string {
   if (!raw || typeof raw !== "object") return "";
   const o = raw as { content?: unknown };
@@ -105,67 +61,6 @@ function extractAnthropicMessageText(raw: unknown): string {
     })
     .join("")
     .trim();
-}
-
-export async function extractJobTitleWithAI(query: string): Promise<string> {
-  const input = query.trim();
-  console.log("[NOC extract] input :", input);
-
-  const withFallback = (reason: string): string => {
-    const fb = extractKeywords(input).toLowerCase().trim();
-    console.log("[NOC extract] fallback used:", reason);
-    console.log("[NOC extract] output:", fb);
-    return fb;
-  };
-
-  const withSuccess = (extracted: string): string => {
-    const out = extracted.toLowerCase().trim();
-    console.log("[NOC extract] output:", out);
-    return out;
-  };
-
-  if (!input) return withFallback("empty input");
-
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) return withFallback("missing ANTHROPIC_API_KEY");
-
-  try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 50,
-        system: HAIKU_JOB_TITLE_SYSTEM,
-        messages: [{ role: "user", content: input }],
-      }),
-    });
-
-    const raw: unknown = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      const msg =
-        raw && typeof raw === "object" && "error" in raw
-          ? JSON.stringify((raw as { error: unknown }).error)
-          : res.statusText;
-      return withFallback(`anthropic HTTP ${res.status}: ${msg}`);
-    }
-
-    const text = extractAnthropicMessageText(raw);
-    const extracted = text.split("\n")[0]?.replace(/^["']|["']$/g, "").trim() ?? "";
-
-    if (extracted.length === 0) return withFallback("empty model response");
-    if (extracted.length > 200) return withFallback("extracted length > 200");
-
-    return withSuccess(extracted);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return withFallback(`exception: ${msg}`);
-  }
 }
 
 // ─── Intent classifier (P5) ──────────────────────────────────────────────────
@@ -432,9 +327,75 @@ export function mergeByHighestSimilarity(
   return merged;
 }
 
-// ─── Keyword search (fallback) ────────────────────────────────────────────────
-// Only used when both embedding searches return nothing
-// Caller passes already-clean search string
+/**
+ * Short-query merge: keyword hits on `job_title` / `example_titles` get a strong
+ * base score (exact/near-exact title matches), then title-embedding scores compete.
+ * Codes found by both paths get a small boost.
+ */
+export function mergeTitleEmbeddingAndKeyword(
+  embedResults: NocDbRowWithSimilarity[],
+  keywordResults: NocDbRow[],
+  limit: number
+): NocDbRowWithSimilarity[] {
+  const scoreMap = new Map<string, NocDbRowWithSimilarity>();
+  const fromKeyword = new Set<string>();
+  const fromEmbed = new Set<string>();
+
+  keywordResults.forEach((row, i) => {
+    const code = String(row.noc_code).trim();
+    if (!code) return;
+    fromKeyword.add(code);
+    // Phrase/title hits are high-precision for short queries
+    const sim = Math.max(0.72, 0.96 - i * 0.04);
+    scoreMap.set(code, { ...row, similarity: sim });
+  });
+
+  for (const row of embedResults) {
+    const code = String(row.noc_code).trim();
+    if (!code) continue;
+    fromEmbed.add(code);
+    const rowSim = row.similarity ?? 0;
+    const existing = scoreMap.get(code);
+    if (!existing || (existing.similarity ?? 0) < rowSim) {
+      scoreMap.set(code, { ...row, similarity: rowSim });
+    }
+  }
+
+  for (const code of fromKeyword) {
+    if (!fromEmbed.has(code)) continue;
+    const row = scoreMap.get(code);
+    if (!row) continue;
+    scoreMap.set(code, {
+      ...row,
+      similarity: Math.min(1, (row.similarity ?? 0) + 0.06),
+    });
+  }
+
+  const merged = Array.from(scoreMap.values())
+    .sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0))
+    .slice(0, limit);
+
+  console.log(
+    "[NOC merge title+keyword]:",
+    merged.map((r) => `${r.noc_code}(${(r.similarity ?? 0).toFixed(2)})`)
+  );
+
+  return merged;
+}
+
+/** Prefer the primary occupation title from an intent query (comma-separated synonyms). */
+export function primaryJobTitleFromQuery(searchQuery: string, fallbackMessage: string): string {
+  const first = searchQuery
+    .split(",")
+    .map((p) => p.trim())
+    .find((p) => p.length > 0);
+  if (first) return first;
+  const kw = extractKeywords(fallbackMessage);
+  return kw || fallbackMessage.trim();
+}
+
+// ─── Keyword search ───────────────────────────────────────────────────────────
+// Direct ILIKE on noc_data.job_title + example_titles (used with title embedding on short queries)
 
 export async function searchNocByKeyword(cleanKeywords: string): Promise<NocDbRow[]> {
   if (!supabase) return [];

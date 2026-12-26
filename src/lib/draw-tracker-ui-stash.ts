@@ -1,4 +1,4 @@
-export const DRAW_TRACKER_UI_STASH_KEY = "immigrateiq:draw-tracker:ui:v1";
+export const DRAW_TRACKER_UI_STASH_KEY = "nextstop:draw-tracker:ui:v1";
 const UI_STASH_MAX_AGE_MS = 1000 * 60 * 60 * 24;
 
 export type DrawTrackerViewMode = "card" | "table";

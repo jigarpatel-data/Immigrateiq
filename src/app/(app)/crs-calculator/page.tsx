@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   Card,
   CardContent,
@@ -18,20 +18,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Calculator, Loader2, AlertCircle, ChevronDown, Save } from "lucide-react";
+import { Calculator, Loader2, AlertCircle, ChevronDown, Save, RotateCcw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   calculateCrs,
+  resolveFrenchAndEnglishScores,
   type CrsInput,
   type CrsOutput,
   type EducationLevel,
+  type HighWageTier,
   type LanguageScores,
 } from "@/lib/crs";
 import {
@@ -43,6 +44,15 @@ import {
 import { getCrsScoreOnce, saveCrsScore, saveHypotheticalCrsScore } from "@/lib/crs-storage";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import { CrsScoreAssistantChat } from "@/components/crs-score-assistant-chat";
+import { OwpsNocPicker } from "@/components/owps-noc-picker";
+import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
+import type { OwpsNocLookupMatch } from "@/lib/owps-noc-lookup";
+import {
+  getHighWagePointsForTier,
+  getHighWageTierLabel,
+} from "@/lib/ircc-high-wage-nocs";
 
 const EDUCATION_OPTIONS: { value: EducationLevel; label: string }[] = [
   { value: "less_than_high_school", label: "None, or less than secondary (high school)" },
@@ -200,6 +210,76 @@ const MARITAL_STATUS_OPTIONS = [
   { value: "widowed", label: "Widowed", hasSpouse: false },
   { value: "annulled", label: "Annulled Marriage", hasSpouse: false },
 ];
+
+const YES_NO_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+] as const;
+
+const FIRST_LANG_TEST_OPTIONS = [
+  { value: "celpip_g", label: "CELPIP-G" },
+  { value: "ielts", label: "IELTS" },
+  { value: "pte_core", label: "PTE Core" },
+  { value: "tef_canada", label: "TEF Canada" },
+  { value: "tcf_canada", label: "TCF Canada" },
+] as const;
+
+const EDUCATION_IN_CANADA_LEVEL_CHIP_OPTIONS = [
+  { value: "secondary", label: "Secondary (high school) or less" },
+  { value: "one_two_year", label: "One- or two-year diploma or certificate" },
+  {
+    value: "three_plus_year",
+    label:
+      "Degree/diploma of 3+ years OR Master's, professional, or doctoral degree",
+  },
+] as const;
+
+/** Chip / segmented choice control for short option lists. */
+function ChoiceChips({
+  options,
+  value,
+  onChange,
+  layout = "wrap",
+}: {
+  options: readonly { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+  layout?: "wrap" | "grid2" | "stack";
+}) {
+  return (
+    <div
+      role="listbox"
+      aria-orientation="horizontal"
+      className={cn(
+        "gap-2",
+        layout === "wrap" && "flex flex-wrap",
+        layout === "grid2" && "grid grid-cols-1 sm:grid-cols-2",
+        layout === "stack" && "flex flex-col"
+      )}
+    >
+      {options.map((o) => {
+        const selected = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="option"
+            aria-selected={selected}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "rounded-md border px-4 py-2.5 text-left text-sm font-medium transition-colors",
+              selected
+                ? "border-accent bg-accent/15 text-foreground shadow-[0_0_0_1px_hsl(var(--accent)/0.35)]"
+                : "border-white/15 bg-transparent text-muted-foreground hover:border-white/25 hover:text-foreground"
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const AGE_OPTIONS = [
   { value: 17, label: "17 years of age or less" },
@@ -399,6 +479,54 @@ const AGE_SELECT = 0;
 const CLB_SELECT = -1;
 const WORK_SELECT = -1;
 
+const HIGH_WAGE_OCCUPATIONS_URL =
+  "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/check-score/high-wage.html#list";
+
+const CANADIAN_WORK_HIGH_WAGE_OPTIONS: readonly { value: HighWageTier; label: string }[] = [
+  { value: "none", label: "No — none of these apply (+0 pts)" },
+  {
+    value: "tier_1_3x",
+    label: "Yes — at least 1.3× (and under 1.5×) national median wage (+20 pts)",
+  },
+  {
+    value: "tier_1_5x",
+    label: "Yes — at least 1.5× (and under 2×) national median wage (+40 pts)",
+  },
+  {
+    value: "tier_2x",
+    label: "Yes — at least 2× national median wage (+70 pts)",
+  },
+];
+
+const JOB_OFFER_HIGH_WAGE_OPTIONS: readonly { value: HighWageTier; label: string }[] = [
+  { value: "none", label: "No — not on the high-wage occupation list (0 pts)" },
+  {
+    value: "tier_1_3x",
+    label: "Yes — at least 1.3× (and under 1.5×) national median wage (50 pts)",
+  },
+  {
+    value: "tier_1_5x",
+    label: "Yes — at least 1.5× (and under 2×) national median wage (70 pts)",
+  },
+  {
+    value: "tier_2x",
+    label: "Yes — at least 2× national median wage (100 pts)",
+  },
+];
+
+function syncFrenchFromInput(next: CrsInput): CrsInput {
+  const { french } = resolveFrenchAndEnglishScores(next);
+  return {
+    ...next,
+    french: {
+      nclc_reading: french.reading_clb,
+      nclc_writing: french.writing_clb,
+      nclc_speaking: french.speaking_clb,
+      nclc_listening: french.listening_clb,
+    },
+  };
+}
+
 const defaultCrsInput: CrsInput = {
   has_spouse: false,
   age: AGE_SELECT,
@@ -406,6 +534,7 @@ const defaultCrsInput: CrsInput = {
   first_official_language: defaultLanguageScores(CLB_SELECT),
   second_official_language: null,
   canadian_work_experience_years: WORK_SELECT,
+  canadian_work_high_wage_tier: "none",
   foreign_work_experience_years: WORK_SELECT,
   spouse: null,
   has_trade_certificate_of_qualification: false,
@@ -421,6 +550,8 @@ const defaultCrsInput: CrsInput = {
     years_of_study: 0,
   },
   has_provincial_nomination: false,
+  has_valid_job_offer: false,
+  job_offer_high_wage_tier: "none",
 };
 
 type StepId =
@@ -448,11 +579,44 @@ type StepId =
   | "second_lang_tcf"
   | "second_lang_clb"
   | "canadian_work"
+  | "canadian_work_high_wage"
   | "foreign_work"
   | "trade_certificate"
   | "job_offer"
+  | "job_offer_high_wage"
   | "nomination"
   | "sibling";
+
+function CrsBreakdownSection({
+  title,
+  total,
+  children,
+}: {
+  title: string;
+  total: number;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-1.5">
+      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left font-semibold hover:bg-muted/50">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ChevronDown
+            className={cn(
+              "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+              !open && "-rotate-90"
+            )}
+          />
+          <span className="truncate">{title}</span>
+        </span>
+        <span className="shrink-0 tabular-nums">{total}</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="ml-5 grid gap-1 text-muted-foreground">{children}</div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
 
 export default function CrsCalculatorPage() {
   const [input, setInput] = useState<CrsInput>(defaultCrsInput);
@@ -476,7 +640,9 @@ export default function CrsCalculatorPage() {
   const [secondTcfScores, setSecondTcfScores] = useState<TestScores | null>(null);
   const [hypotheticalTestScores, setHypotheticalTestScores] = useState<TestScores | null>(null);
   const [tradeCertificateAnswer, setTradeCertificateAnswer] = useState<"select" | "yes" | "no">("select");
+  const [canadianWorkHighWageTier, setCanadianWorkHighWageTier] = useState<"select" | HighWageTier>("select");
   const [jobOfferAnswer, setJobOfferAnswer] = useState<"select" | "yes" | "no">("select");
+  const [jobOfferHighWageTier, setJobOfferHighWageTier] = useState<"select" | HighWageTier>("select");
   const [nominationAnswer, setNominationAnswer] = useState<"select" | "yes" | "no">("select");
   const [siblingAnswer, setSiblingAnswer] = useState<"select" | "yes" | "no">("select");
   const [stepIndex, setStepIndex] = useState(0);
@@ -490,6 +656,9 @@ export default function CrsCalculatorPage() {
   const [needsHydrateExpand, setNeedsHydrateExpand] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+  const { primaryOccupation } = usePrimaryOccupation();
+  const [altOccupationOpen, setAltOccupationOpen] = useState(false);
+  const [altOccupationMatch, setAltOccupationMatch] = useState<OwpsNocLookupMatch | null>(null);
   const toastRef = useRef(toast);
   toastRef.current = toast;
 
@@ -519,9 +688,11 @@ export default function CrsCalculatorPage() {
     else if (secondLangTestType === "tcf_canada") steps.push("second_lang_tcf");
     else if (secondLangTestType !== "select" && secondLangTestType !== "not_applicable") steps.push("second_lang_clb");
     steps.push("canadian_work");
+    if (input.canadian_work_experience_years >= 1) steps.push("canadian_work_high_wage");
     steps.push("foreign_work");
     steps.push("trade_certificate");
     steps.push("job_offer");
+    if (jobOfferAnswer === "yes") steps.push("job_offer_high_wage");
     steps.push("nomination");
     steps.push("sibling");
     if (input.spouse) steps.push("spouse_factors");
@@ -529,12 +700,14 @@ export default function CrsCalculatorPage() {
   }, [
     input.has_spouse,
     input.spouse,
+    input.canadian_work_experience_years,
     spouseCanadian,
     spouseComing,
     educationInCanadaAnswer,
     firstLangTestRecent,
     firstLangTestType,
     secondLangTestType,
+    jobOfferAnswer,
   ]);
 
   const prevStepsLengthRef = useRef(visibleSteps.length);
@@ -542,27 +715,11 @@ export default function CrsCalculatorPage() {
 
   useEffect(() => {
     const newLength = visibleSteps.length;
-    const prevLength = prevStepsLengthRef.current;
     prevStepsLengthRef.current = newLength;
-
     const maxIdx = Math.max(0, newLength - 1);
-
-    setStepIndex((prev) => {
-      if (newLength > prevLength) {
-        // Steps added (e.g. conditional 4c appeared): show all steps so other answers stay visible
-        return maxIdx;
-      }
-      // Steps removed: clamp to valid range (never below 0)
-      return Math.max(0, Math.min(prev, maxIdx));
-    });
-
-    setAnsweredStepIndex((prev) => {
-      // Only clamp when steps removed; never set answeredStepIndex when steps are added
-      if (newLength <= prevLength) {
-        return Math.min(prev, maxIdx);
-      }
-      return prev;
-    });
+    // Wizard: clamp indices only — never jump to the end when conditional steps appear
+    setStepIndex((prev) => Math.max(0, Math.min(prev, maxIdx)));
+    setAnsweredStepIndex((prev) => Math.min(prev, maxIdx));
   }, [visibleSteps.length]);
 
   useLayoutEffect(() => {
@@ -603,7 +760,9 @@ export default function CrsCalculatorPage() {
             setSecondTefScores,
             setSecondTcfScores,
             setTradeCertificateAnswer,
+            setCanadianWorkHighWageTier,
             setJobOfferAnswer,
+            setJobOfferHighWageTier,
             setNominationAnswer,
             setSiblingAnswer,
           });
@@ -660,7 +819,9 @@ export default function CrsCalculatorPage() {
       secondTefScores,
       secondTcfScores,
       tradeCertificateAnswer,
+      canadianWorkHighWageTier,
       jobOfferAnswer,
+      jobOfferHighWageTier,
       nominationAnswer,
       siblingAnswer,
     });
@@ -689,6 +850,46 @@ export default function CrsCalculatorPage() {
     setError(null);
   };
 
+  const handleReset = () => {
+    setInput(defaultCrsInput);
+    setMaritalStatus("");
+    setSpouseCanadian(null);
+    setSpouseComing(null);
+    setEducationInCanadaAnswer("select");
+    setEducationInCanadaLevel("select");
+    setFirstLangTestRecent("select");
+    setFirstLangTestType("select");
+    setIeltsScores(null);
+    setCelpipScores(null);
+    setPteScores(null);
+    setTefScores(null);
+    setTcfScores(null);
+    setSecondLangTestType("select");
+    setSecondIeltsScores(null);
+    setSecondCelpipScores(null);
+    setSecondPteScores(null);
+    setSecondTefScores(null);
+    setSecondTcfScores(null);
+    setHypotheticalTestScores(null);
+    setTradeCertificateAnswer("select");
+    setCanadianWorkHighWageTier("select");
+    setJobOfferAnswer("select");
+    setJobOfferHighWageTier("select");
+    setAltOccupationOpen(false);
+    setAltOccupationMatch(null);
+    setNominationAnswer("select");
+    setSiblingAnswer("select");
+    setStepIndex(0);
+    setAnsweredStepIndex(-1);
+    setResult(null);
+    setError(null);
+    setLoading(false);
+    setEditingSavedProfile(false);
+    setNeedsHydrateExpand(false);
+    lastSanitizedInputRef.current = null;
+    prevStepsLengthRef.current = 1;
+  };
+
   const handleCalculate = () => {
     setLoading(true);
     setError(null);
@@ -697,7 +898,7 @@ export default function CrsCalculatorPage() {
     requestAnimationFrame(() => {
       void (async () => {
         try {
-          const sanitized: CrsInput = {
+          const baseSanitized: CrsInput = {
             ...input,
             age: input.age === AGE_SELECT ? 30 : input.age,
             education_level:
@@ -708,14 +909,29 @@ export default function CrsCalculatorPage() {
               input.first_official_language.reading_clb === CLB_SELECT
                 ? defaultLanguageScores(7)
                 : input.first_official_language,
+            second_language_test_type:
+              secondLangTestType === "select" ? "not_applicable" : secondLangTestType,
             canadian_work_experience_years:
               input.canadian_work_experience_years === WORK_SELECT
                 ? 0
                 : input.canadian_work_experience_years,
+            canadian_work_high_wage_tier:
+              input.canadian_work_experience_years >= 1
+                ? canadianWorkHighWageTier === "select"
+                  ? "none"
+                  : canadianWorkHighWageTier
+                : "none",
             foreign_work_experience_years:
               input.foreign_work_experience_years === WORK_SELECT
                 ? 0
                 : input.foreign_work_experience_years,
+            has_valid_job_offer: jobOfferAnswer === "yes",
+            job_offer_high_wage_tier:
+              jobOfferAnswer === "yes"
+                ? jobOfferHighWageTier === "select"
+                  ? "none"
+                  : jobOfferHighWageTier
+                : "none",
             spouse: input.spouse
               ? {
                   ...input.spouse,
@@ -734,6 +950,7 @@ export default function CrsCalculatorPage() {
                 }
               : input.spouse,
           };
+          const sanitized = syncFrenchFromInput(baseSanitized);
           const output = calculateCrs(sanitized);
           const formDraft = buildCurrentFormDraft();
           lastSanitizedInputRef.current = sanitized;
@@ -753,18 +970,175 @@ export default function CrsCalculatorPage() {
     });
   };
 
+  const testScoresComplete = (scores: TestScores | null) =>
+    !!scores &&
+    scores.speaking > 0 &&
+    scores.listening > 0 &&
+    scores.reading > 0 &&
+    scores.writing > 0;
+
+  const isStepComplete = (stepId: StepId): boolean => {
+    switch (stepId) {
+      case "marital":
+        return Boolean(maritalStatus);
+      case "spouse_canadian":
+        return spouseCanadian !== null;
+      case "spouse_coming":
+        return spouseComing !== null;
+      case "age":
+        return input.age !== AGE_SELECT;
+      case "education":
+        return (input.education_level as string) !== "select";
+      case "education_in_canada":
+        return educationInCanadaAnswer !== "select";
+      case "education_in_canada_level":
+        return educationInCanadaLevel !== "select";
+      case "first_lang_recent":
+        return firstLangTestRecent !== "select";
+      case "first_lang_test":
+        return firstLangTestType !== "select";
+      case "first_lang_ielts":
+        return testScoresComplete(ieltsScores);
+      case "first_lang_celpip":
+        return testScoresComplete(celpipScores);
+      case "first_lang_pte":
+        return testScoresComplete(pteScores);
+      case "first_lang_tef":
+        return testScoresComplete(tefScores);
+      case "first_lang_tcf":
+        return testScoresComplete(tcfScores);
+      case "first_lang_clb":
+        return input.first_official_language.reading_clb !== CLB_SELECT;
+      case "second_lang_test":
+        return secondLangTestType !== "select";
+      case "second_lang_ielts":
+        return testScoresComplete(secondIeltsScores);
+      case "second_lang_celpip":
+        return testScoresComplete(secondCelpipScores);
+      case "second_lang_pte":
+        return testScoresComplete(secondPteScores);
+      case "second_lang_tef":
+        return testScoresComplete(secondTefScores);
+      case "second_lang_tcf":
+        return testScoresComplete(secondTcfScores);
+      case "second_lang_clb":
+        return (
+          !!input.second_official_language &&
+          input.second_official_language.reading_clb !== CLB_SELECT
+        );
+      case "canadian_work":
+        return input.canadian_work_experience_years !== WORK_SELECT;
+      case "canadian_work_high_wage":
+        return canadianWorkHighWageTier !== "select";
+      case "foreign_work":
+        return input.foreign_work_experience_years !== WORK_SELECT;
+      case "trade_certificate":
+        return tradeCertificateAnswer !== "select";
+      case "job_offer":
+        return jobOfferAnswer !== "select";
+      case "job_offer_high_wage":
+        return jobOfferHighWageTier !== "select";
+      case "nomination":
+        return nominationAnswer !== "select";
+      case "sibling":
+        return siblingAnswer !== "select";
+      case "spouse_factors":
+        return (
+          !!input.spouse &&
+          (input.spouse.education_level as string) !== "select" &&
+          input.spouse.first_official_language.reading_clb !== CLB_SELECT &&
+          input.spouse.canadian_work_experience_years !== WORK_SELECT
+        );
+      default:
+        return false;
+    }
+  };
+
+  /** Mark step answered only — wizard advances via Next, not on change. */
   const handleStepChange = (stepId: StepId) => {
     const idx = visibleSteps.indexOf(stepId);
     if (idx < 0) return;
-    if (idx < stepIndex) {
-      // Editing a previous step: don't rewind—keep stepIndex at least current, or at length so new conditional steps (e.g. 4c) stay visible
-      setStepIndex((i) => Math.max(idx + 1, i, Math.max(0, visibleSteps.length - 1)));
-      setAnsweredStepIndex((prev) => Math.max(prev, idx));
-    } else if (idx === stepIndex) {
-      // Answering current step: advance to next
-      setStepIndex((i) => Math.min(i + 1, visibleSteps.length - 1));
-      setAnsweredStepIndex((prev) => Math.max(prev, idx));
+    setAnsweredStepIndex((prev) => Math.max(prev, idx));
+  };
+
+  const currentStepId =
+    visibleSteps[Math.min(Math.max(0, stepIndex), Math.max(0, visibleSteps.length - 1))] ??
+    null;
+
+  useEffect(() => {
+    setAltOccupationOpen(false);
+  }, [stepIndex]);
+
+  const applySyncedHighWageTier = (
+    tier: HighWageTier,
+    sourceStep: "canadian_work_high_wage" | "job_offer_high_wage"
+  ) => {
+    setCanadianWorkHighWageTier(tier);
+    setJobOfferHighWageTier(tier);
+    updateInput({
+      canadian_work_high_wage_tier: tier,
+      job_offer_high_wage_tier: tier,
+    });
+    handleStepChange(sourceStep);
+  };
+
+  useEffect(() => {
+    const activeTier = altOccupationMatch?.highWageTier ?? primaryOccupation?.highWageTier ?? null;
+    if (!activeTier) return;
+    const isWorkStep = currentStepId === "canadian_work_high_wage";
+    const isOfferStep = currentStepId === "job_offer_high_wage";
+    if (!isWorkStep && !isOfferStep) return;
+
+    const needsSync =
+      canadianWorkHighWageTier === "select" || jobOfferHighWageTier === "select";
+    if (!needsSync) return;
+
+    setCanadianWorkHighWageTier((prev) => (prev === "select" ? activeTier : prev));
+    setJobOfferHighWageTier((prev) => (prev === "select" ? activeTier : prev));
+    setInput((prev) => ({
+      ...prev,
+      canadian_work_high_wage_tier:
+        canadianWorkHighWageTier === "select" ? activeTier : prev.canadian_work_high_wage_tier,
+      job_offer_high_wage_tier:
+        jobOfferHighWageTier === "select" ? activeTier : prev.job_offer_high_wage_tier,
+    }));
+    if (isWorkStep) {
+      setAnsweredStepIndex((prev) =>
+        Math.max(prev, visibleSteps.indexOf("canadian_work_high_wage"))
+      );
     }
+    if (isOfferStep) {
+      setAnsweredStepIndex((prev) =>
+        Math.max(prev, visibleSteps.indexOf("job_offer_high_wage"))
+      );
+    }
+  }, [
+    currentStepId,
+    altOccupationMatch,
+    primaryOccupation,
+    canadianWorkHighWageTier,
+    jobOfferHighWageTier,
+    visibleSteps,
+  ]);
+  const isLastStep = stepIndex >= visibleSteps.length - 1;
+  const canGoNext = currentStepId ? isStepComplete(currentStepId) : false;
+  const progressPct =
+    visibleSteps.length > 0
+      ? ((stepIndex + 1) / visibleSteps.length) * 100
+      : 0;
+
+  const handleBack = () => {
+    setStepIndex((i) => Math.max(0, i - 1));
+  };
+
+  const handleNext = () => {
+    if (!canGoNext || !currentStepId) return;
+    setAnsweredStepIndex((prev) => Math.max(prev, stepIndex));
+    if (isLastStep) {
+      handleCalculate();
+      return;
+    }
+    setStepIndex((i) => Math.min(i + 1, visibleSteps.length - 1));
   };
 
   const StepFormContent = ({ formStepId }: { formStepId: StepId }) => {
@@ -776,9 +1150,11 @@ export default function CrsCalculatorPage() {
             <Label htmlFor="marital_status" className="text-lg font-semibold text-primary block leading-relaxed">
               1) What is your marital status?
             </Label>
-            <Select
+            <ChoiceChips
+              layout="grid2"
+              options={MARITAL_STATUS_OPTIONS}
               value={maritalStatus}
-              onValueChange={(v) => {
+              onChange={(v) => {
                 setMaritalStatus(v);
                 const option = MARITAL_STATUS_OPTIONS.find((o) => o.value === v);
                 const hasSpouse = option?.hasSpouse ?? false;
@@ -799,18 +1175,7 @@ export default function CrsCalculatorPage() {
                 });
                 handleStepChange("marital");
               }}
-            >
-              <SelectTrigger id="marital_status" className="mt-1 h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                {MARITAL_STATUS_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "spouse_canadian" && (
@@ -818,29 +1183,20 @@ export default function CrsCalculatorPage() {
             <Label className="text-lg font-semibold text-primary block leading-relaxed">
               2) Is your spouse or common-law partner a citizen or permanent resident of Canada?
             </Label>
-            <RadioGroup
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
               value={spouseCanadian === null ? "" : spouseCanadian ? "yes" : "no"}
-              onValueChange={(v) => {
+              onChange={(v) => {
                 const val = v === "yes";
                 setSpouseCanadian(val);
-                if (val) setSpouseComing(null); // Clear spouse_coming when spouse is Canadian PR/citizen
+                if (val) setSpouseComing(null);
                 updateInput({
                   spouse_is_canadian_pr_or_citizen: val,
                   spouse: val ? null : undefined,
                 });
                 handleStepChange("spouse_canadian");
               }}
-              className="flex gap-6 mt-1"
-            >
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="yes" id="spouse_canadian_yes" />
-                <Label htmlFor="spouse_canadian_yes" className="font-normal cursor-pointer">Yes</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no" id="spouse_canadian_no" />
-                <Label htmlFor="spouse_canadian_no" className="font-normal cursor-pointer">No</Label>
-              </div>
-            </RadioGroup>
+            />
           </div>
         )}
         {step === "spouse_coming" && (
@@ -851,13 +1207,14 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground">
               If your spouse or partner is not a citizen or permanent resident of Canada, they will be included in your application. Answer &quot;No&quot; if they will not be accompanying you.
             </p>
-            <RadioGroup
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
               value={spouseComing === null ? "" : spouseComing ? "yes" : "no"}
-              onValueChange={(v) => {
+              onChange={(v) => {
                 const val = v === "yes";
                 setSpouseComing(val);
                 updateInput({
-                    spouse:
+                  spouse:
                     spouseCanadian === false && val
                       ? {
                           education_level: "select" as unknown as EducationLevel,
@@ -868,17 +1225,7 @@ export default function CrsCalculatorPage() {
                 });
                 handleStepChange("spouse_coming");
               }}
-              className="flex gap-6 mt-1"
-            >
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="yes" id="spouse_coming_yes" />
-                <Label htmlFor="spouse_coming_yes" className="font-normal cursor-pointer">Yes</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no" id="spouse_coming_no" />
-                <Label htmlFor="spouse_coming_no" className="font-normal cursor-pointer">No</Label>
-              </div>
-            </RadioGroup>
+            />
           </div>
         )}
         {step === "age" && (
@@ -900,10 +1247,15 @@ export default function CrsCalculatorPage() {
                 handleStepChange("age");
               }}
             >
-              <SelectTrigger id="age" className="mt-1 h-11 text-base">
+              <SelectTrigger id="age" className="mt-1 h-11 w-full max-w-md text-base">
                 <SelectValue placeholder="Select..." />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                position="popper"
+                sideOffset={4}
+                collisionPadding={16}
+                className="max-h-[min(20rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)]"
+              >
                 <SelectItem value="select">Select...</SelectItem>
                 {AGE_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={String(o.value)}>
@@ -950,33 +1302,46 @@ export default function CrsCalculatorPage() {
             <Label className="text-lg font-semibold text-primary block leading-relaxed">
               4b) Have you earned a Canadian degree, diploma or certificate?
             </Label>
-            <p className="text-sm text-muted-foreground">
-              <strong>Note: to answer yes:</strong> English or French as a Second Language must not have made up more than half your study; you must have studied at a school within Canada; you had to be enrolled full time for at least eight months (or between March 2020 and August 2022).
-            </p>
-            <Select
-              value={educationInCanadaAnswer}
-              onValueChange={(v: "select" | "yes" | "no") => {
-                setEducationInCanadaAnswer(v);
-                if (v !== "yes") setEducationInCanadaLevel("select");
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>
+                <strong className="text-foreground">Note: to answer yes</strong>
+              </p>
+              <ul className="list-disc space-y-1.5 pl-5">
+                <li>
+                  English or French as a Second Language must not have made up more than half your study
+                </li>
+                <li>
+                  you must not have studied under an award that required you to return to your home country after graduation to apply your skills and knowledge
+                </li>
+                <li>
+                  you must have studied at a school within Canada (foreign campuses don’t count)
+                </li>
+                <li>
+                  you had to be enrolled full time for at least eight months, unless you completed the study or training program (in whole or in part) between March 2020 and August 2022
+                </li>
+                <li>
+                  you had to have been physically present in Canada for at least eight months, unless you completed the study or training program (in whole or in part) between March 2020 and August 2022
+                </li>
+              </ul>
+            </div>
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
+              value={educationInCanadaAnswer === "select" ? "" : educationInCanadaAnswer}
+              onChange={(v) => {
+                const answer = v as "yes" | "no";
+                setEducationInCanadaAnswer(answer);
+                if (answer !== "yes") setEducationInCanadaLevel("select");
                 updateInput({
                   education_in_canada: {
                     ...input.education_in_canada,
-                    has_credential: v === "yes",
-                    years_of_study: v === "yes" ? input.education_in_canada.years_of_study : 0,
+                    has_credential: answer === "yes",
+                    years_of_study:
+                      answer === "yes" ? input.education_in_canada.years_of_study : 0,
                   },
                 });
                 handleStepChange("education_in_canada");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "education_in_canada_level" && (
@@ -984,11 +1349,15 @@ export default function CrsCalculatorPage() {
             <Label className="text-lg font-semibold text-primary block leading-relaxed">
               4c) Choose the best answer to describe this level of education.
             </Label>
-            <Select
-              value={educationInCanadaLevel}
-              onValueChange={(v: "select" | "secondary" | "one_two_year" | "three_plus_year") => {
-                setEducationInCanadaLevel(v);
-                const years = v === "secondary" ? 0 : v === "one_two_year" ? 2 : v === "three_plus_year" ? 3 : 0;
+            <ChoiceChips
+              layout="stack"
+              options={EDUCATION_IN_CANADA_LEVEL_CHIP_OPTIONS}
+              value={educationInCanadaLevel === "select" ? "" : educationInCanadaLevel}
+              onChange={(v) => {
+                const level = v as "secondary" | "one_two_year" | "three_plus_year";
+                setEducationInCanadaLevel(level);
+                const years =
+                  level === "secondary" ? 0 : level === "one_two_year" ? 2 : 3;
                 updateInput({
                   education_in_canada: {
                     ...input.education_in_canada,
@@ -997,17 +1366,7 @@ export default function CrsCalculatorPage() {
                 });
                 handleStepChange("education_in_canada_level");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="secondary">Secondary (high school) or less</SelectItem>
-                <SelectItem value="one_two_year">One- or two-year diploma or certificate</SelectItem>
-                <SelectItem value="three_plus_year">Degree, diploma or certificate of three years or longer OR a Master&apos;s, professional or doctoral degree of at least one academic year</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "first_lang_recent" && (
@@ -1018,23 +1377,16 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground mt-1 mb-2">
               You need to submit language test results that are less than two years old for all programs under Express Entry.
             </p>
-            <Select
-              value={firstLangTestRecent}
-              onValueChange={(v: "select" | "no" | "yes") => {
-                setFirstLangTestRecent(v);
-                updateInput({ first_language_test_less_than_two_years: v === "yes" });
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
+              value={firstLangTestRecent === "select" ? "" : firstLangTestRecent}
+              onChange={(v) => {
+                const answer = v as "yes" | "no";
+                setFirstLangTestRecent(answer);
+                updateInput({ first_language_test_less_than_two_years: answer === "yes" });
                 handleStepChange("first_lang_recent");
               }}
-            >
-              <SelectTrigger className="mt-1 h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "first_lang_test" && (
@@ -1046,35 +1398,29 @@ export default function CrsCalculatorPage() {
               After calculating your score, use the "Advanced: Score variation" section to see how
               different language scores would affect your CRS.
             </p>
-            <Select
-              value={firstLangTestType}
-              onValueChange={(v: "select" | "celpip_g" | "ielts" | "pte_core" | "tef_canada" | "tcf_canada") => {
-                setFirstLangTestType(v);
-                if (v !== "ielts") setIeltsScores(null);
-                if (v !== "celpip_g") setCelpipScores(null);
-                if (v !== "pte_core") setPteScores(null);
-                if (v !== "tef_canada") setTefScores(null);
-                if (v !== "tcf_canada") setTcfScores(null);
-                if (v === "select") setSecondLangTestType("select");
+            <ChoiceChips
+              options={FIRST_LANG_TEST_OPTIONS}
+              value={firstLangTestType === "select" ? "" : firstLangTestType}
+              onChange={(v) => {
+                const test = v as
+                  | "celpip_g"
+                  | "ielts"
+                  | "pte_core"
+                  | "tef_canada"
+                  | "tcf_canada";
+                setFirstLangTestType(test);
+                if (test !== "ielts") setIeltsScores(null);
+                if (test !== "celpip_g") setCelpipScores(null);
+                if (test !== "pte_core") setPteScores(null);
+                if (test !== "tef_canada") setTefScores(null);
+                if (test !== "tcf_canada") setTcfScores(null);
                 updateInput({
-                  first_language_test_type: v === "select" ? undefined : v,
-                  second_official_language: v === "select" ? null : input.second_official_language,
+                  first_language_test_type: test,
+                  second_official_language: input.second_official_language,
                 });
                 handleStepChange("first_lang_test");
               }}
-            >
-              <SelectTrigger className="mt-1 h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="celpip_g">CELPIP-G</SelectItem>
-                <SelectItem value="ielts">IELTS</SelectItem>
-                <SelectItem value="pte_core">PTE Core</SelectItem>
-                <SelectItem value="tef_canada">TEF Canada</SelectItem>
-                <SelectItem value="tcf_canada">TCF Canada</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "first_lang_ielts" && (
@@ -1479,26 +1825,21 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground mb-2">
               Same for all abilities (reading, writing, speaking, listening)
             </p>
-            <Select
-              value={input.first_official_language.reading_clb === CLB_SELECT ? "select" : String(input.first_official_language.reading_clb)}
-              onValueChange={(v) => {
-                const clb = v === "select" ? CLB_SELECT : Number(v);
-                updateInput({ first_official_language: defaultLanguageScores(clb) });
+            <ChoiceChips
+              options={CLB_OPTIONS.map((o) => ({
+                value: String(o.value),
+                label: o.label,
+              }))}
+              value={
+                input.first_official_language.reading_clb === CLB_SELECT
+                  ? ""
+                  : String(input.first_official_language.reading_clb)
+              }
+              onChange={(v) => {
+                updateInput({ first_official_language: defaultLanguageScores(Number(v)) });
                 handleStepChange("first_lang_clb");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                {CLB_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={String(o.value)}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "second_lang_test" && (
@@ -1509,41 +1850,43 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground mb-2">
               Which language test did you take for your second official language? Test results must be less than two years old.
             </p>
-            <Select
-              value={secondLangTestType}
-              onValueChange={(v: "select" | "celpip_g" | "ielts" | "pte_core" | "tef_canada" | "tcf_canada" | "not_applicable") => {
-                setSecondLangTestType(v);
-                if (v !== "ielts") setSecondIeltsScores(null);
-                if (v !== "celpip_g") setSecondCelpipScores(null);
-                if (v !== "pte_core") setSecondPteScores(null);
-                if (v !== "tef_canada") setSecondTefScores(null);
-                if (v !== "tcf_canada") setSecondTcfScores(null);
+            <ChoiceChips
+              options={[
+                ...(["celpip_g", "ielts", "pte_core"].includes(firstLangTestType)
+                  ? [
+                      { value: "tef_canada", label: "TEF Canada" },
+                      { value: "tcf_canada", label: "TCF Canada" },
+                    ]
+                  : [
+                      { value: "celpip_g", label: "CELPIP-G" },
+                      { value: "ielts", label: "IELTS" },
+                      { value: "pte_core", label: "PTE Core" },
+                    ]),
+                { value: "not_applicable", label: "Not applicable" },
+              ]}
+              value={secondLangTestType === "select" ? "" : secondLangTestType}
+              onChange={(v) => {
+                const test = v as
+                  | "celpip_g"
+                  | "ielts"
+                  | "pte_core"
+                  | "tef_canada"
+                  | "tcf_canada"
+                  | "not_applicable";
+                setSecondLangTestType(test);
+                if (test !== "ielts") setSecondIeltsScores(null);
+                if (test !== "celpip_g") setSecondCelpipScores(null);
+                if (test !== "pte_core") setSecondPteScores(null);
+                if (test !== "tef_canada") setSecondTefScores(null);
+                if (test !== "tcf_canada") setSecondTcfScores(null);
                 updateInput({
-                  second_official_language: v === "not_applicable" || v === "select" ? null : defaultLanguageScores(5),
+                  second_language_test_type: test,
+                  second_official_language:
+                    test === "not_applicable" ? null : defaultLanguageScores(5),
                 });
                 handleStepChange("second_lang_test");
               }}
-            >
-              <SelectTrigger className="mt-1 h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                {["celpip_g", "ielts", "pte_core"].includes(firstLangTestType) ? (
-                  <>
-                    <SelectItem value="tef_canada">TEF Canada</SelectItem>
-                    <SelectItem value="tcf_canada">TCF Canada</SelectItem>
-                  </>
-                ) : (
-                  <>
-                    <SelectItem value="celpip_g">CELPIP-G</SelectItem>
-                    <SelectItem value="ielts">IELTS</SelectItem>
-                    <SelectItem value="pte_core">PTE Core</SelectItem>
-                  </>
-                )}
-                <SelectItem value="not_applicable">not applicable</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "second_lang_ielts" && (
@@ -1848,25 +2191,17 @@ export default function CrsCalculatorPage() {
             <Label className="text-lg font-semibold text-primary block leading-relaxed">
               Enter your second language test scores (CLB level)
             </Label>
-            <Select
-              value={String(input.second_official_language?.reading_clb ?? 5)}
-              onValueChange={(v) => {
-                const clb = Number(v);
-                updateInput({ second_official_language: defaultLanguageScores(clb) });
+            <ChoiceChips
+              options={CLB_SECOND_LANG_OPTIONS.map((o) => ({
+                value: String(o.value),
+                label: o.label,
+              }))}
+              value={String(input.second_official_language?.reading_clb ?? "")}
+              onChange={(v) => {
+                updateInput({ second_official_language: defaultLanguageScores(Number(v)) });
                 handleStepChange("second_lang_clb");
               }}
-            >
-              <SelectTrigger className="mt-1 h-11 text-base">
-                <SelectValue placeholder="Select CLB level..." />
-              </SelectTrigger>
-              <SelectContent>
-                {CLB_SECOND_LANG_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={String(o.value)}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "canadian_work" && (
@@ -1878,26 +2213,145 @@ export default function CrsCalculatorPage() {
               Skilled work must be paid, full-time (or equivalent part-time), in Canada, for a Canadian employer, NOC TEER 0, 1, 2, or 3.{" "}
               <a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/eligibility/find-noc-occupation.html" target="_blank" rel="noopener noreferrer" className="text-primary underline hover:no-underline">Find your NOC</a>
             </p>
-            <Select
-              value={input.canadian_work_experience_years === WORK_SELECT ? "select" : String(input.canadian_work_experience_years)}
-              onValueChange={(v) => {
-                updateInput({ canadian_work_experience_years: v === "select" ? WORK_SELECT : Number(v) });
+            <ChoiceChips
+              layout="grid2"
+              options={CANADIAN_WORK_OPTIONS.map((o) => ({
+                value: String(o.value),
+                label: o.label,
+              }))}
+              value={
+                input.canadian_work_experience_years === WORK_SELECT
+                  ? ""
+                  : String(input.canadian_work_experience_years)
+              }
+              onChange={(v) => {
+                const years = Number(v);
+                updateInput({
+                  canadian_work_experience_years: years,
+                });
                 handleStepChange("canadian_work");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="0">None or less than a year</SelectItem>
-                <SelectItem value="1">1 year</SelectItem>
-                <SelectItem value="2">2 years</SelectItem>
-                <SelectItem value="3">3 years</SelectItem>
-                <SelectItem value="4">4 years</SelectItem>
-                <SelectItem value="5">5 years or more</SelectItem>
-              </SelectContent>
-            </Select>
+            />
+          </div>
+        )}
+        {step === "canadian_work_high_wage" && (
+          <div className="space-y-4">
+            <span className="text-sm text-muted-foreground font-medium">
+              Labour Market Integration — Extra Points
+            </span>
+            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+              6i-b) Do you have at least 12 months of Canadian skilled work experience in a high-wage occupation?
+            </Label>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Choose the highest wage tier where you have at least 12 months (1,560 hours) of eligible Canadian experience in the last 10 years. Tiers are based on the occupation&apos;s national median wage (NOC), not your personal salary.{" "}
+              <a
+                href={HIGH_WAGE_OCCUPATIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline hover:no-underline"
+              >
+                Check the high-wage occupation list
+              </a>
+            </p>
+            <div className="rounded-lg border border-border/70 bg-muted/30 p-3 space-y-2.5 text-sm">
+              {altOccupationMatch ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground">
+                    Synced occupation for this calculation:{" "}
+                    <span className="font-medium text-foreground">
+                      NOC {altOccupationMatch.nocCode} — {altOccupationMatch.jobTitle}
+                    </span>{" "}
+                    ({getHighWageTierLabel(altOccupationMatch.highWageTier)} → +
+                    {getHighWagePointsForTier(altOccupationMatch.highWageTier).workExtra} pts)
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {primaryOccupation && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setAltOccupationMatch(null);
+                          setAltOccupationOpen(false);
+                          applySyncedHighWageTier(
+                            primaryOccupation.highWageTier,
+                            "canadian_work_high_wage"
+                          );
+                        }}
+                      >
+                        Use primary NOC
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setAltOccupationOpen((o) => !o)}
+                    >
+                      {altOccupationOpen ? "Hide search" : "Search another"}
+                    </Button>
+                  </div>
+                </div>
+              ) : primaryOccupation ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground">
+                    Using your primary occupation:{" "}
+                    <span className="font-medium text-foreground">
+                      NOC {primaryOccupation.nocCode} — {primaryOccupation.jobTitle}
+                    </span>{" "}
+                    ({getHighWageTierLabel(primaryOccupation.highWageTier)} → +
+                    {getHighWagePointsForTier(primaryOccupation.highWageTier).workExtra} pts)
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setAltOccupationOpen((o) => !o)}
+                  >
+                    {altOccupationOpen ? "Hide search" : "Use a different occupation"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground">
+                    Not sure which wage tier your occupation falls under?
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setAltOccupationOpen((o) => !o)}
+                  >
+                    {altOccupationOpen ? "Hide search" : "Search by NOC / job title"}
+                  </Button>
+                </div>
+              )}
+              {altOccupationOpen && (
+                <OwpsNocPicker
+                  compact
+                  showHighWageBadge
+                  showOwpsMapping={false}
+                  hideSelectedBanner
+                  onSelect={(m) => {
+                    setAltOccupationMatch(m);
+                    setAltOccupationOpen(false);
+                    applySyncedHighWageTier(m.highWageTier, "canadian_work_high_wage");
+                  }}
+                />
+              )}
+            </div>
+            <ChoiceChips
+              layout="stack"
+              options={CANADIAN_WORK_HIGH_WAGE_OPTIONS}
+              value={canadianWorkHighWageTier === "select" ? "" : canadianWorkHighWageTier}
+              onChange={(v) => {
+                applySyncedHighWageTier(v as HighWageTier, "canadian_work_high_wage");
+              }}
+            />
           </div>
         )}
         {step === "foreign_work" && (
@@ -1908,24 +2362,22 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground mt-2 mb-2">
               Paid, full-time (or equal part-time), in one occupation (NOC TEER 0, 1, 2 or 3).
             </p>
-            <Select
-              value={input.foreign_work_experience_years === WORK_SELECT ? "select" : String(Math.min(input.foreign_work_experience_years, 3))}
-              onValueChange={(v) => {
-                updateInput({ foreign_work_experience_years: v === "select" ? WORK_SELECT : Number(v) });
+            <ChoiceChips
+              layout="grid2"
+              options={FOREIGN_WORK_OPTIONS.map((o) => ({
+                value: String(o.value),
+                label: o.label,
+              }))}
+              value={
+                input.foreign_work_experience_years === WORK_SELECT
+                  ? ""
+                  : String(Math.min(input.foreign_work_experience_years, 3))
+              }
+              onChange={(v) => {
+                updateInput({ foreign_work_experience_years: Number(v) });
                 handleStepChange("foreign_work");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="0">None or less than a year</SelectItem>
-                <SelectItem value="1">1 year</SelectItem>
-                <SelectItem value="2">2 years</SelectItem>
-                <SelectItem value="3">3 years or more</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "spouse_factors" && input.spouse && (
@@ -1955,33 +2407,28 @@ export default function CrsCalculatorPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
+            <div className="space-y-2">
               <Label>Spouse&apos;s first official language (CLB)</Label>
-              <Select
-                value={input.spouse.first_official_language.reading_clb === CLB_SELECT ? "select" : String(input.spouse.first_official_language.reading_clb)}
-                onValueChange={(v) => {
-                  const clb = v === "select" ? CLB_SELECT : Number(v);
+              <ChoiceChips
+                options={CLB_SECOND_LANG_OPTIONS.map((o) => ({
+                  value: String(o.value),
+                  label: o.label,
+                }))}
+                value={
+                  input.spouse.first_official_language.reading_clb === CLB_SELECT
+                    ? ""
+                    : String(input.spouse.first_official_language.reading_clb)
+                }
+                onChange={(v) => {
                   updateInput({
                     spouse: {
                       ...input.spouse!,
-                      first_official_language: defaultLanguageScores(clb),
+                      first_official_language: defaultLanguageScores(Number(v)),
                     },
                   });
                   handleStepChange("spouse_factors");
                 }}
-              >
-                <SelectTrigger className="h-11 text-base">
-                  <SelectValue placeholder="Select..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="select">Select...</SelectItem>
-                  {CLB_SECOND_LANG_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={String(o.value)}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
             <div className="space-y-4">
               <Label className="text-lg font-semibold text-primary block leading-relaxed">
@@ -1990,30 +2437,32 @@ export default function CrsCalculatorPage() {
               <p className="text-sm text-muted-foreground">
                 It must have been paid, full-time (or an equal amount in part-time), and in one or more NOC TEER category 0, 1, 2, or 3 jobs.
               </p>
-              <Select
-                value={input.spouse.canadian_work_experience_years === WORK_SELECT ? "select" : String(Math.min(Math.floor(input.spouse.canadian_work_experience_years), 5))}
-                onValueChange={(v) => {
+              <ChoiceChips
+                layout="grid2"
+                options={CANADIAN_WORK_OPTIONS.map((o) => ({
+                  value: String(o.value),
+                  label: o.label,
+                }))}
+                value={
+                  input.spouse.canadian_work_experience_years === WORK_SELECT
+                    ? ""
+                    : String(
+                        Math.min(
+                          Math.floor(input.spouse.canadian_work_experience_years),
+                          5
+                        )
+                      )
+                }
+                onChange={(v) => {
                   updateInput({
                     spouse: {
                       ...input.spouse!,
-                      canadian_work_experience_years: v === "select" ? WORK_SELECT : Number(v),
+                      canadian_work_experience_years: Number(v),
                     },
                   });
                   handleStepChange("spouse_factors");
                 }}
-              >
-                <SelectTrigger className="h-11 text-base">
-                  <SelectValue placeholder="Select..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="select">Select...</SelectItem>
-                  {CANADIAN_WORK_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={String(o.value)}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
           </div>
         )}
@@ -2025,50 +2474,161 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground mt-2 mb-2">
               A certificate lets people work in some skilled trades in Canada. This isn&apos;t the same as a provincial nomination.
             </p>
-            <Select
-              value={tradeCertificateAnswer}
-              onValueChange={(v: "select" | "yes" | "no") => {
-                setTradeCertificateAnswer(v);
-                updateInput({ has_trade_certificate_of_qualification: v === "yes" });
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
+              value={tradeCertificateAnswer === "select" ? "" : tradeCertificateAnswer}
+              onChange={(v) => {
+                const answer = v as "yes" | "no";
+                setTradeCertificateAnswer(answer);
+                updateInput({ has_trade_certificate_of_qualification: answer === "yes" });
                 handleStepChange("trade_certificate");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "job_offer" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
-              8) Do you have a valid job offer supported by a Labour Market Impact Assessment (if needed)?
+            <span className="text-sm text-muted-foreground font-medium">
+              Labour Market Integration
+            </span>
+            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+              8) Do you have a qualifying job offer in Canada?
             </Label>
-            <p className="text-sm text-muted-foreground mt-2 mb-2">
-              Must be full-time, in a skilled job (NOC TEER 0–3), supported by LMIA or exempt, for one year from PR.
+            <p className="text-sm text-muted-foreground mt-2 mb-2 leading-relaxed">
+              As of November 3, 2026, an LMIA is no longer required for Express Entry job offer points. The job offer must be full-time, continuous, non-seasonal, for at least 1 year in a skilled occupation (NOC TEER 0–3). Points are awarded only if the occupation is on the high-wage occupation list.
             </p>
-            <Select
-              value={jobOfferAnswer}
-              onValueChange={(v: "select" | "yes" | "no") => {
-                setJobOfferAnswer(v);
-                updateInput({ has_valid_job_offer: v === "yes" });
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
+              value={jobOfferAnswer === "select" ? "" : jobOfferAnswer}
+              onChange={(v) => {
+                const answer = v as "yes" | "no";
+                setJobOfferAnswer(answer);
+                updateInput({
+                  has_valid_job_offer: answer === "yes",
+                });
                 handleStepChange("job_offer");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-              </SelectContent>
-            </Select>
+            />
+          </div>
+        )}
+        {step === "job_offer_high_wage" && (
+          <div className="space-y-4">
+            <span className="text-sm text-muted-foreground font-medium">
+              Labour Market Integration — Job Offer
+            </span>
+            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+              8b) Is your qualifying job offer in a high-wage occupation?
+            </Label>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Under Labour Market Integration, IRCC awards the <strong>higher</strong> of your Canadian work experience points or your qualifying high-wage job offer points (never both combined).{" "}
+              <a
+                href={HIGH_WAGE_OCCUPATIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline hover:no-underline"
+              >
+                Check the high-wage occupation list
+              </a>
+            </p>
+            <div className="rounded-lg border border-border/70 bg-muted/30 p-3 space-y-2.5 text-sm">
+              {altOccupationMatch ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground">
+                    Synced occupation for this calculation:{" "}
+                    <span className="font-medium text-foreground">
+                      NOC {altOccupationMatch.nocCode} — {altOccupationMatch.jobTitle}
+                    </span>{" "}
+                    ({getHighWageTierLabel(altOccupationMatch.highWageTier)} →{" "}
+                    {getHighWagePointsForTier(altOccupationMatch.highWageTier).jobOffer} pts)
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {primaryOccupation && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setAltOccupationMatch(null);
+                          setAltOccupationOpen(false);
+                          applySyncedHighWageTier(
+                            primaryOccupation.highWageTier,
+                            "job_offer_high_wage"
+                          );
+                        }}
+                      >
+                        Use primary NOC
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setAltOccupationOpen((o) => !o)}
+                    >
+                      {altOccupationOpen ? "Hide search" : "Search another"}
+                    </Button>
+                  </div>
+                </div>
+              ) : primaryOccupation ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground">
+                    Using your primary occupation:{" "}
+                    <span className="font-medium text-foreground">
+                      NOC {primaryOccupation.nocCode} — {primaryOccupation.jobTitle}
+                    </span>{" "}
+                    ({getHighWageTierLabel(primaryOccupation.highWageTier)} →{" "}
+                    {getHighWagePointsForTier(primaryOccupation.highWageTier).jobOffer} pts)
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setAltOccupationOpen((o) => !o)}
+                  >
+                    {altOccupationOpen ? "Hide search" : "Use a different occupation"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground">
+                    Not sure which wage tier this job offer falls under?
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setAltOccupationOpen((o) => !o)}
+                  >
+                    {altOccupationOpen ? "Hide search" : "Search by NOC / job title"}
+                  </Button>
+                </div>
+              )}
+              {altOccupationOpen && (
+                <OwpsNocPicker
+                  compact
+                  showHighWageBadge
+                  showOwpsMapping={false}
+                  hideSelectedBanner
+                  onSelect={(m) => {
+                    setAltOccupationMatch(m);
+                    setAltOccupationOpen(false);
+                    applySyncedHighWageTier(m.highWageTier, "job_offer_high_wage");
+                  }}
+                />
+              )}
+            </div>
+            <ChoiceChips
+              layout="stack"
+              options={JOB_OFFER_HIGH_WAGE_OPTIONS}
+              value={jobOfferHighWageTier === "select" ? "" : jobOfferHighWageTier}
+              onChange={(v) => {
+                applySyncedHighWageTier(v as HighWageTier, "job_offer_high_wage");
+              }}
+            />
           </div>
         )}
         {step === "nomination" && (
@@ -2077,23 +2637,16 @@ export default function CrsCalculatorPage() {
             <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
               9) Do you have a nomination certificate from a province or territory?
             </Label>
-            <Select
-              value={nominationAnswer}
-              onValueChange={(v: "select" | "yes" | "no") => {
-                setNominationAnswer(v);
-                updateInput({ has_provincial_nomination: v === "yes" });
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
+              value={nominationAnswer === "select" ? "" : nominationAnswer}
+              onChange={(v) => {
+                const answer = v as "yes" | "no";
+                setNominationAnswer(answer);
+                updateInput({ has_provincial_nomination: answer === "yes" });
                 handleStepChange("nomination");
               }}
-            >
-              <SelectTrigger className="mt-1 h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
         {step === "sibling" && (
@@ -2105,23 +2658,16 @@ export default function CrsCalculatorPage() {
             <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
               Must be 18+, related by blood, marriage, common-law or adoption, with a parent in common.
             </p>
-            <Select
-              value={siblingAnswer}
-              onValueChange={(v: "select" | "yes" | "no") => {
-                setSiblingAnswer(v);
-                updateInput({ has_sibling_in_canada: v === "yes" });
+            <ChoiceChips
+              options={YES_NO_OPTIONS}
+              value={siblingAnswer === "select" ? "" : siblingAnswer}
+              onChange={(v) => {
+                const answer = v as "yes" | "no";
+                setSiblingAnswer(answer);
+                updateInput({ has_sibling_in_canada: answer === "yes" });
                 handleStepChange("sibling");
               }}
-            >
-              <SelectTrigger className="h-11 text-base">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="select">Select...</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         )}
       </>
@@ -2138,70 +2684,88 @@ export default function CrsCalculatorPage() {
 
       {editingSavedProfile && !profileLoading && (
         <p className="rounded-lg border border-border/60 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          Editing your saved CRS profile. Update any answer below, then recalculate and save.
+          Editing your saved CRS profile. Step through each answer, then recalculate and save on the last step.
         </p>
       )}
 
       <form
-        className="space-y-8"
+        className="space-y-6"
         onSubmit={(e) => e.preventDefault()}
       >
-        <div className="flex items-center justify-end text-sm text-muted-foreground">
-          <div className="flex gap-1">
-            {visibleSteps.map((_, i) => (
-              <div
-                key={i}
-                className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                  i <= answeredStepIndex ? "bg-primary" : "bg-muted"
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <Card className="shadow-sm">
-          <CardContent className="p-8 pt-8 space-y-8">
+        <Card className="shadow-sm rounded-2xl border-border/60">
+          <CardContent className="flex min-h-[22rem] flex-col p-8 pt-8 sm:min-h-[24rem]">
             {profileLoading ? (
               <div className="space-y-6">
-                <Skeleton className="h-6 w-3/4 max-w-md" />
-                <Skeleton className="h-11 w-full max-w-lg" />
-                <Skeleton className="h-6 w-2/3 max-w-sm" />
-                <Skeleton className="h-11 w-full max-w-lg" />
-                <Skeleton className="h-6 w-3/4 max-w-md" />
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-2 w-full" />
+                <Skeleton className="h-8 w-3/4 max-w-md" />
                 <Skeleton className="h-11 w-full max-w-lg" />
               </div>
-            ) : (
-              (editingSavedProfile
-                ? visibleSteps
-                : visibleSteps.slice(
-                    0,
-                    Math.max(1, Math.min(stepIndex + 1, visibleSteps.length))
-                  )
-              ).map((stepId, idx) => (
-                <div key={stepId}>
-                  {idx > 0 && <Separator className="my-8" />}
-                  <StepFormContent formStepId={stepId} />
+            ) : currentStepId ? (
+              <>
+                <div className="mb-8 space-y-3">
+                  <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+                    <span>
+                      Step {stepIndex + 1} of {visibleSteps.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      disabled={loading}
+                      className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset
+                    </button>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
                 </div>
-              ))
-            )}
+
+                <div className="flex-1">
+                  <StepFormContent formStepId={currentStepId} />
+                </div>
+
+                <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-6">
+                  <Button
+                    type="button"
+                    variant="hexOutline"
+                    onClick={handleBack}
+                    disabled={stepIndex === 0 || loading}
+                    className="rounded-md"
+                  >
+                    Back
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="hexHighlight"
+                    onClick={handleNext}
+                    disabled={!canGoNext || loading}
+                    className="rounded-md min-w-[9rem]"
+                  >
+                    {loading && isLastStep ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Calculating...
+                      </>
+                    ) : isLastStep ? (
+                      <>
+                        <Calculator className="mr-2 h-4 w-4" />
+                        Calculate
+                      </>
+                    ) : (
+                      "Next"
+                    )}
+                  </Button>
+                </div>
+              </>
+            ) : null}
           </CardContent>
         </Card>
-
-        <div className="flex justify-end pt-2">
-          <Button type="button" onClick={handleCalculate} disabled={loading || profileLoading}>
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Calculating...
-                </>
-              ) : (
-                <>
-                  <Calculator className="mr-2 h-4 w-4" />
-                  Calculate CRS Score
-                </>
-              )}
-            </Button>
-        </div>
 
         {error && (
           <div className="flex items-center gap-2 p-4 rounded-lg bg-destructive/10 text-destructive">
@@ -2224,7 +2788,7 @@ export default function CrsCalculatorPage() {
             </p>
             <div className="text-center">
               <p className="text-5xl font-bold text-primary">{result.total_crs}</p>
-              <p className="text-sm text-muted-foreground mt-1">Total points</p>
+              <p className="text-sm text-muted-foreground mt-1">Total points (out of 1,270)</p>
               {user && (
                 <Button
                   variant="outline"
@@ -2270,131 +2834,150 @@ export default function CrsCalculatorPage() {
 
             <Separator />
 
-            <div className="space-y-4 text-sm" translate="no">
+            <div className="space-y-3 text-sm" translate="no">
               <h4 className="font-medium">Component breakdown</h4>
 
-              {/* A. Core human capital */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-semibold">
-                  <span>A. Core human capital</span>
-                  <span>{result.components.core_human_capital}</span>
+              <CrsBreakdownSection
+                title="A. Core human capital"
+                total={result.components.core_human_capital}
+              >
+                <div className="flex justify-between">
+                  <span>Age</span>
+                  <span>{result.details.age_core}</span>
                 </div>
-                <div className="ml-4 grid gap-1 text-muted-foreground">
-                  <div className="flex justify-between">
-                    <span>Age</span>
-                    <span>{result.details.age_core}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Education</span>
-                    <span>{result.details.education_core}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>First official language</span>
-                    <span>{result.details.first_language_core}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Second official language</span>
-                    <span>{result.details.second_language_core}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Canadian work experience</span>
-                    <span>{result.details.canadian_work_core}</span>
-                  </div>
+                <div className="flex justify-between">
+                  <span>Education</span>
+                  <span>{result.details.education_core}</span>
                 </div>
-              </div>
+                <div className="flex justify-between">
+                  <span>First official language</span>
+                  <span>{result.details.first_language_core}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Second official language</span>
+                  <span>{result.details.second_language_core}</span>
+                </div>
+                <div className="flex justify-between font-medium text-foreground pt-1">
+                  <span>Labour market integration</span>
+                  <span>
+                    {result.details.labour_market_integration ?? result.details.canadian_work_core}
+                  </span>
+                </div>
+                <div className="ml-2 flex justify-between">
+                  <span>Canadian work experience (base)</span>
+                  <span>{result.details.canadian_work_core}</span>
+                </div>
+                <div className="ml-2 flex justify-between">
+                  <span>High-wage Canadian work extra</span>
+                  <span>+{result.details.canadian_work_high_wage_extra ?? 0}</span>
+                </div>
+                <div className="ml-2 flex justify-between">
+                  <span>Qualifying high-wage job offer</span>
+                  <span>{result.details.job_offer_high_wage ?? 0}</span>
+                </div>
+                {((result.details.canadian_work_total ?? result.details.canadian_work_core) > 0 ||
+                  (result.details.job_offer_high_wage ?? 0) > 0) && (
+                  <p className="ml-2 text-xs text-muted-foreground/80">
+                    Higher of Canadian work experience or qualifying job offer applies (
+                    {(result.details.job_offer_high_wage ?? 0) >
+                    (result.details.canadian_work_total ?? result.details.canadian_work_core)
+                      ? "job offer applied"
+                      : "Canadian work experience applied"}
+                    ).
+                  </p>
+                )}
+              </CrsBreakdownSection>
 
               <Separator />
 
-              {/* B. Spouse factors */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-semibold">
-                  <span>B. Spouse factors</span>
-                  <span>{result.components.spouse_factors}</span>
+              <CrsBreakdownSection
+                title="B. Spouse factors"
+                total={result.components.spouse_factors}
+              >
+                <div className="flex justify-between">
+                  <span>Spouse education</span>
+                  <span>{result.details.spouse_education}</span>
                 </div>
-                <div className="ml-4 grid gap-1 text-muted-foreground">
-                  <div className="flex justify-between">
-                    <span>Spouse education</span>
-                    <span>{result.details.spouse_education}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Spouse language</span>
-                    <span>{result.details.spouse_language}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Spouse Canadian work</span>
-                    <span>{result.details.spouse_canadian_work}</span>
-                  </div>
+                <div className="flex justify-between">
+                  <span>Spouse language</span>
+                  <span>{result.details.spouse_language}</span>
                 </div>
-              </div>
+                <div className="flex justify-between">
+                  <span>Spouse Canadian work</span>
+                  <span>{result.details.spouse_canadian_work}</span>
+                </div>
+              </CrsBreakdownSection>
 
               <Separator />
 
-              {/* C. Skill transferability (education = edu+lang + edu+CA work; foreign = foreign+lang + foreign+CA work; total max 100) */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-semibold">
-                  <span>C. Skill transferability</span>
-                  <span>{result.components.skill_transferability}</span>
+              <CrsBreakdownSection
+                title="C. Skill transferability"
+                total={result.components.skill_transferability}
+              >
+                <div className="flex justify-between font-medium text-foreground">
+                  <span>Education (max 50)</span>
+                  <span>{result.details.transfer_education}</span>
                 </div>
-                <div className="ml-4 grid gap-1 text-muted-foreground">
-                  <div className="flex justify-between font-medium">
-                    <span>Education (max 50)</span>
-                    <span>{result.details.transfer_education}</span>
-                  </div>
-                  <div className="ml-2 flex justify-between text-muted-foreground">
-                    <span>Education + language</span>
-                    <span>{result.details.transfer_edu_language}</span>
-                  </div>
-                  <div className="ml-2 flex justify-between text-muted-foreground">
-                    <span>Education + Canadian work</span>
-                    <span>{result.details.transfer_edu_canadian_work}</span>
-                  </div>
-                  <div className="flex justify-between font-medium">
-                    <span>Foreign work (max 50)</span>
-                    <span>{result.details.transfer_foreign_work}</span>
-                  </div>
-                  <div className="ml-2 flex justify-between text-muted-foreground">
-                    <span>Foreign work + language</span>
-                    <span>{result.details.transfer_foreign_language}</span>
-                  </div>
-                  <div className="ml-2 flex justify-between text-muted-foreground">
-                    <span>Foreign work + Canadian work</span>
-                    <span>{result.details.transfer_foreign_canadian_work}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Trade certificate (max 50)</span>
-                    <span>{result.details.transfer_trade_certificate}</span>
-                  </div>
+                <div className="ml-2 flex justify-between">
+                  <span>Education + language</span>
+                  <span>{result.details.transfer_edu_language}</span>
                 </div>
-              </div>
+                <div className="ml-2 flex justify-between">
+                  <span>Education + Canadian work</span>
+                  <span>{result.details.transfer_edu_canadian_work}</span>
+                </div>
+                <div className="flex justify-between font-medium text-foreground">
+                  <span>Foreign work (max 50)</span>
+                  <span>{result.details.transfer_foreign_work}</span>
+                </div>
+                <div className="ml-2 flex justify-between">
+                  <span>Foreign work + language</span>
+                  <span>{result.details.transfer_foreign_language}</span>
+                </div>
+                <div className="ml-2 flex justify-between">
+                  <span>Foreign work + Canadian work</span>
+                  <span>{result.details.transfer_foreign_canadian_work}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Trade certificate (max 50)</span>
+                  <span>{result.details.transfer_trade_certificate}</span>
+                </div>
+              </CrsBreakdownSection>
 
               <Separator />
 
-              {/* D. Additional points */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-semibold">
-                  <span>D. Additional points</span>
-                  <span>{result.components.additional_points}</span>
+              <CrsBreakdownSection
+                title="D. Additional points"
+                total={result.components.additional_points}
+              >
+                <div className="flex justify-between">
+                  <span>Sibling in Canada</span>
+                  <span>{result.details.additional_sibling}</span>
                 </div>
-                <div className="ml-4 grid gap-1 text-muted-foreground">
-                  <div className="flex justify-between">
-                    <span>Sibling in Canada</span>
-                    <span>{result.details.additional_sibling}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>French language bonus</span>
-                    <span>{result.details.additional_french}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Education in Canada</span>
-                    <span>{result.details.additional_education_canada}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Provincial nomination</span>
-                    <span>{result.details.additional_pnp}</span>
-                  </div>
+                <div className="flex justify-between">
+                  <span>French language bonus</span>
+                  <span>{result.details.additional_french}</span>
                 </div>
-              </div>
+                <div className="flex justify-between">
+                  <span>Education in Canada</span>
+                  <span>{result.details.additional_education_canada}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Provincial nomination</span>
+                  <span>{result.details.additional_pnp}</span>
+                </div>
+              </CrsBreakdownSection>
             </div>
+
+            {lastSanitizedInputRef.current && (
+              <div className="pt-2">
+                <CrsScoreAssistantChat
+                  crsInput={lastSanitizedInputRef.current}
+                  result={result}
+                  source="classic_form"
+                />
+              </div>
+            )}
 
             <Collapsible className="mt-4">
               <CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium text-primary hover:underline">
@@ -2509,7 +3092,7 @@ export default function CrsCalculatorPage() {
                         </Button>
                       </div>
                       {(() => {
-                        const sanitized: CrsInput = {
+                        const baseSanitized: CrsInput = {
                           ...input,
                           age: input.age === AGE_SELECT ? 30 : input.age,
                           education_level:
@@ -2517,14 +3100,29 @@ export default function CrsCalculatorPage() {
                               ? "bachelor_or_3plus_year"
                               : input.education_level,
                           first_official_language: displayLang,
+                          second_language_test_type:
+                            secondLangTestType === "select" ? "not_applicable" : secondLangTestType,
                           canadian_work_experience_years:
                             input.canadian_work_experience_years === WORK_SELECT
                               ? 0
                               : input.canadian_work_experience_years,
+                          canadian_work_high_wage_tier:
+                            input.canadian_work_experience_years >= 1
+                              ? canadianWorkHighWageTier === "select"
+                                ? "none"
+                                : canadianWorkHighWageTier
+                              : "none",
                           foreign_work_experience_years:
                             input.foreign_work_experience_years === WORK_SELECT
                               ? 0
                               : input.foreign_work_experience_years,
+                          has_valid_job_offer: jobOfferAnswer === "yes",
+                          job_offer_high_wage_tier:
+                            jobOfferAnswer === "yes"
+                              ? jobOfferHighWageTier === "select"
+                                ? "none"
+                                : jobOfferHighWageTier
+                              : "none",
                           spouse: input.spouse
                             ? {
                                 ...input.spouse,
@@ -2543,6 +3141,7 @@ export default function CrsCalculatorPage() {
                               }
                             : input.spouse,
                         };
+                        const sanitized = syncFrenchFromInput(baseSanitized);
                         const hypoResult = calculateCrs(sanitized);
                         const diff = hypoResult.total_crs - (result?.total_crs ?? 0);
                         const hasAllScores = displayScores.speaking > 0 && displayScores.listening > 0 && displayScores.reading > 0 && displayScores.writing > 0;

@@ -1,9 +1,9 @@
 ---
-description: Core project conventions and structure for Immigrateiq
+description: Core project conventions and structure for Next Stop
 alwaysApply: true
 ---
 
-# Immigrateiq Project Conventions
+# Next Stop Project Conventions
 
 ## Tech Stack
 - **Framework**: Next.js 15 (App Router) with Turbopack

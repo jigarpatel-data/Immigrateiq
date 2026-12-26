@@ -12,17 +12,17 @@ import { doc, setDoc, onSnapshot } from "firebase/firestore";
 export type DashboardCardPreferences = {
   showCurrentCrs: boolean;
   showHypotheticalCrs: boolean;
-  showOntarioIndemand: boolean;
-  showOntarioInternationalStudent: boolean;
-  showOntarioForeignWorker: boolean;
+  showOntarioWorkforcePriority: boolean;
+  showOntarioWorkforcePriorityAi: boolean;
+  showBcSkillsImmigration: boolean;
 };
 
 const DEFAULT_PREFERENCES: DashboardCardPreferences = {
   showCurrentCrs: true,
   showHypotheticalCrs: true,
-  showOntarioIndemand: true,
-  showOntarioInternationalStudent: true,
-  showOntarioForeignWorker: true,
+  showOntarioWorkforcePriority: true,
+  showOntarioWorkforcePriorityAi: true,
+  showBcSkillsImmigration: true,
 };
 
 const DOC_ID = "cards";
@@ -36,11 +36,7 @@ export async function setDashboardCardVisible(
 
   try {
     const docRef = doc(db, "customers", userId, "dashboardPreferences", DOC_ID);
-    await setDoc(
-      docRef,
-      { [card]: visible },
-      { merge: true }
-    );
+    await setDoc(docRef, { [card]: visible }, { merge: true });
     return { error: null };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to update preferences";
@@ -69,21 +65,26 @@ export function subscribeDashboardPreferences(
       callback({
         showCurrentCrs: data?.showCurrentCrs ?? true,
         showHypotheticalCrs: data?.showHypotheticalCrs ?? true,
-        showOntarioIndemand: data?.showOntarioIndemand ?? true,
-        showOntarioInternationalStudent: data?.showOntarioInternationalStudent ?? true,
-        showOntarioForeignWorker: data?.showOntarioForeignWorker ?? true,
+        showOntarioWorkforcePriority: data?.showOntarioWorkforcePriority ?? true,
+        showOntarioWorkforcePriorityAi: data?.showOntarioWorkforcePriorityAi ?? true,
+        showBcSkillsImmigration: data?.showBcSkillsImmigration ?? true,
       });
     },
     (err) => {
       const code =
-        err && typeof err === "object" && "code" in err && typeof (err as { code: unknown }).code === "string"
+        err &&
+        typeof err === "object" &&
+        "code" in err &&
+        typeof (err as { code: unknown }).code === "string"
           ? (err as { code: string }).code
           : undefined;
-      // permission-denied: rules not deployed / wrong project / token race — UI already uses defaults.
       if (code !== "permission-denied") {
         notifyFirestoreListenerError("subscribeDashboardPreferences", err);
       } else {
-        console.warn("[subscribeDashboardPreferences] permission-denied (using defaults). Deploy firestore.rules to this Firebase project.", err);
+        console.warn(
+          "[subscribeDashboardPreferences] permission-denied (using defaults). Deploy firestore.rules to this Firebase project.",
+          err
+        );
       }
       callback(DEFAULT_PREFERENCES);
     }

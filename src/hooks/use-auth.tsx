@@ -27,41 +27,6 @@ type Subscription = {
     current_period_end: Timestamp;
 };
 
-function inferPlanTierFromSubscription(subscription: Subscription): "basic" | "premium" | null {
-  const basicPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC?.trim();
-  const premiumPriceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim();
-
-  const candidateStrings: string[] = [];
-  const candidateAmounts: number[] = [];
-  const pushPrice = (p: { id?: string; unit_amount?: number; nickname?: string; product?: string } | undefined) => {
-    if (!p) return;
-    if (p.id) candidateStrings.push(p.id);
-    if (p.nickname) candidateStrings.push(p.nickname);
-    if (p.product) candidateStrings.push(p.product);
-    if (typeof p.unit_amount === "number") candidateAmounts.push(p.unit_amount);
-  };
-
-  if (typeof subscription.plan === "string") candidateStrings.push(subscription.plan);
-  if (typeof subscription.role === "string") candidateStrings.push(subscription.role);
-  if (typeof subscription.product === "string") candidateStrings.push(subscription.product);
-  if (subscription.product && typeof subscription.product === "object" && "name" in subscription.product) {
-    const name = (subscription.product as { name?: unknown }).name;
-    if (typeof name === "string") candidateStrings.push(name);
-  }
-  pushPrice(subscription.price);
-  subscription.prices?.forEach(pushPrice);
-  subscription.items?.forEach((item) => pushPrice(item?.price));
-
-  const normalized = candidateStrings.join(" ").toLowerCase();
-  if (premiumPriceId && normalized.includes(premiumPriceId.toLowerCase())) return "premium";
-  if (basicPriceId && normalized.includes(basicPriceId.toLowerCase())) return "basic";
-  if (normalized.includes("premium")) return "premium";
-  if (normalized.includes("basic")) return "basic";
-  if (candidateAmounts.includes(500)) return "premium";
-  if (candidateAmounts.includes(100)) return "basic";
-  return null;
-}
-
 type AuthContextType = {
   user: User | null;
   loading: boolean;
@@ -74,17 +39,16 @@ const protectedPaths = [
     "/dashboard",
     "/draw-tracker",
     "/program-tracker",
+    "/program-finder",
     "/score-calculator",
     "/crs-calculator",
-    "/ontario-indemand-calculator",
-    "/ontario-international-student-calculator",
-    "/ontario-foreign-worker-calculator",
+    "/crs-ai-calculator",
+    "/ontario-workforce-priority-calculator",
+    "/ontario-workforce-priority-ai-calculator",
     "/chatbot",
     "/faq",
     "/profile",
 ];
-
-const publicPaths = ["/", "/auth", "/signin/auth", "/signup/auth"];
 
 function isAuthPath(pathname: string): boolean {
   return pathname.startsWith("/auth") || pathname.startsWith("/signin/auth") || pathname.startsWith("/signup/auth");
@@ -94,9 +58,10 @@ function isEmailLinkAuthPath(pathname: string): boolean {
   return pathname.startsWith("/auth/email-link");
 }
 
-function hasAuthSessionCookie(): boolean {
+/** Reads the non-httpOnly hint set alongside the real httpOnly session cookie. */
+function hasAuthSessionHint(): boolean {
   if (typeof document === "undefined") return false;
-  return document.cookie.split(";").some((c) => c.trim().startsWith("__auth_session="));
+  return document.cookie.split(";").some((c) => c.trim().startsWith("__auth_hint="));
 }
 
 function AuthLoadingScreen() {
@@ -160,29 +125,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!snapshot.empty) {
           const subData = snapshot.docs[0].data() as Subscription;
           setSubscription(subData);
-          const planTier = inferPlanTierFromSubscription(subData);
-          if (planTier) {
-            try {
-              await setDoc(
-                doc(firestore, "customers", user.uid),
-                { plan_tier: planTier },
-                { merge: true }
-              );
-            } catch (err) {
-              console.warn("[useAuth] customers/{uid} plan_tier write failed:", err);
-            }
-          }
         } else {
           setSubscription(null);
-          try {
-            await setDoc(
-              doc(firestore, "customers", user.uid),
-              { plan_tier: null },
-              { merge: true }
-            );
-          } catch (err) {
-            console.warn("[useAuth] customers/{uid} plan_tier clear failed:", err);
-          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -204,7 +148,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
 
-    if (!user && pathIsProtected && !hasAuthSessionCookie()) {
+    if (!user && pathIsProtected && !hasAuthSessionHint()) {
       router.replace("/signin/auth");
     }
     
@@ -227,7 +171,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
   const onAuthPage = isAuthPath(pathname);
-  const awaitingFirebase = hasAuthSessionCookie() && !user && !onAuthPage;
+  const awaitingFirebase = hasAuthSessionHint() && !user && !onAuthPage;
 
   if (loading || awaitingFirebase) {
     return <AuthLoadingScreen />;

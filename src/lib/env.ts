@@ -19,16 +19,13 @@ const serverEnvSchema = z.object({
   STRIPE_SECRET_KEY: z.string().min(1, "STRIPE_SECRET_KEY is required"),
   OPENAI_API_KEY: z.string().min(1, "OPENAI_API_KEY is required"),
   ANTHROPIC_API_KEY: z.string().min(1, "ANTHROPIC_API_KEY is required"),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1, "STRIPE_WEBHOOK_SECRET is required"),
+  FIREBASE_SERVICE_ACCOUNT_KEY: z.string().min(1, "FIREBASE_SERVICE_ACCOUNT_KEY is required"),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_DRAWS_TABLE: z.string().optional(),
-  PINECONE_API_KEY: z.string().optional(),
-  PINECONE_INDEX_NAME: z.string().optional(),
-  PINECONE_HOST_URL: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
   ANTHROPIC_NOC_MODEL: z.string().optional(),
-  FIREBASE_SERVICE_ACCOUNT_KEY: z.string().optional(),
 });
 
 function formatEnvError(label: string, error: z.ZodError): string {

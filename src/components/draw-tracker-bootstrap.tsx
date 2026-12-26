@@ -10,7 +10,7 @@ import {
 import { DrawTracker2Client } from "@/components/draw-tracker-2-client";
 import { DrawTrackerSkeleton } from "@/components/draw-tracker-skeleton";
 
-const STASH_KEY = "immigrateiq:draw-tracker:v1";
+const STASH_KEY = "nextstop:draw-tracker:v1";
 const STASH_MAX_AGE_MS = 1000 * 60 * 60 * 24;
 
 type StashPayload = {

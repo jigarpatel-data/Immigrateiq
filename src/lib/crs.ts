@@ -1,6 +1,7 @@
 /**
  * CRS (Comprehensive Ranking System) Calculator for Express Entry
- * Based on official IRCC criteria: https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/check-score/crs-criteria.html
+ * Based on official IRCC criteria (updated November 3, 2026):
+ * https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/check-score/crs-criteria.html
  */
 
 export type EducationLevel =
@@ -13,7 +14,16 @@ export type EducationLevel =
   | "masters_or_professional"
   | "phd";
 
-/** CLB level per ability. For now, form uses single dropdown; all 4 set to same value. */
+export type HighWageTier = "none" | "tier_1_3x" | "tier_1_5x" | "tier_2x";
+
+export type OfficialLanguageTestType =
+  | "celpip_g"
+  | "ielts"
+  | "pte_core"
+  | "tef_canada"
+  | "tcf_canada";
+
+/** CLB/NCLC level per ability. */
 export type LanguageScores = {
   reading_clb: number;
   writing_clb: number;
@@ -25,15 +35,19 @@ export type CrsInput = {
   has_spouse: boolean;
   age: number;
   education_level: EducationLevel;
-  /** First official language - CLB per ability. Form can use single dropdown setting all 4. */
+  /** First official language - CLB/NCLC per ability. */
   first_official_language: LanguageScores;
   /** Form flow: Are first language test results less than 2 years old? */
   first_language_test_less_than_two_years?: boolean;
   /** Form flow: Which language test for first official language? */
-  first_language_test_type?: "celpip_g" | "ielts" | "pte_core" | "tef_canada" | "tcf_canada";
+  first_language_test_type?: OfficialLanguageTestType;
+  /** Form flow: Which language test for second official language? */
+  second_language_test_type?: OfficialLanguageTestType | "not_applicable";
   /** Second official language - optional. Null if not applicable. */
   second_official_language?: LanguageScores | null;
   canadian_work_experience_years: number;
+  /** High-wage occupation tier for >= 12 months of Canadian work experience (Nov 3, 2026). */
+  canadian_work_high_wage_tier?: HighWageTier;
   foreign_work_experience_years: number;
   /** If spouse is Canadian citizen/PR, they may not be included in application. Stored for form flow. */
   spouse_is_canadian_pr_or_citizen?: boolean;
@@ -56,8 +70,10 @@ export type CrsInput = {
     years_of_study: number;
   };
   has_provincial_nomination: boolean;
-  /** Form flow: Valid job offer with LMIA (if needed). Job offer points removed from CRS in 2025. */
+  /** Qualifying job offer in Canada (LMIA no longer required as of Nov 3, 2026). */
   has_valid_job_offer?: boolean;
+  /** High-wage occupation tier for qualifying job offer (Nov 3, 2026). */
+  job_offer_high_wage_tier?: HighWageTier;
 };
 
 export type CrsOutput = {
@@ -97,7 +113,24 @@ function getFirstLanguageBand(lang: LanguageScores): "none" | "clb7" | "clb9" {
   return "clb7";
 }
 
-// ==================== A. CORE / HUMAN CAPITAL ====================
+function isFrenchTest(testType?: string): boolean {
+  return testType === "tef_canada" || testType === "tcf_canada";
+}
+
+function isEnglishTest(testType?: string): boolean {
+  return testType === "ielts" || testType === "celpip_g" || testType === "pte_core";
+}
+
+function hasPositiveScore(lang: LanguageScores): boolean {
+  return (
+    lang.reading_clb > 0 ||
+    lang.writing_clb > 0 ||
+    lang.speaking_clb > 0 ||
+    lang.listening_clb > 0
+  );
+}
+
+// ==================== A. CORE / HUMAN CAPITAL (Max 530 with spouse / 570 without) ====================
 
 function scoreAge(age: number, hasSpouse: boolean): number {
   const a = clamp(age, 0, 100);
@@ -175,7 +208,43 @@ function scoreCanadianWorkCore(years: number, hasSpouse: boolean): number {
   return table[key] ?? 0;
 }
 
-// ==================== B. SPOUSE FACTORS ====================
+/**
+ * Extra points for >= 12 months of eligible Canadian work experience in a high-wage occupation
+ * (IRCC Labour Market Integration factor, Nov 3, 2026):
+ *   >= 2x national average median wage: +70
+ *   >= 1.5x and < 2x: +40
+ *   >= 1.3x and < 1.5x: +20
+ */
+function scoreCanadianWorkHighWageExtra(
+  tier: HighWageTier | undefined,
+  canadianYears: number
+): number {
+  if (floorYears(canadianYears) < 1) return 0;
+  if (tier === "tier_2x") return 70;
+  if (tier === "tier_1_5x") return 40;
+  if (tier === "tier_1_3x") return 20;
+  return 0;
+}
+
+/**
+ * Qualifying job offer in a high-wage occupation (IRCC Labour Market Integration factor, Nov 3, 2026):
+ *   >= 2x national average median wage: 100
+ *   >= 1.5x and < 2x: 70
+ *   >= 1.3x and < 1.5x: 50
+ * LMIA is no longer required.
+ */
+function scoreHighWageJobOffer(
+  hasValidJobOffer: boolean | undefined,
+  tier: HighWageTier | undefined
+): number {
+  if (hasValidJobOffer === false || !tier || tier === "none") return 0;
+  if (tier === "tier_2x") return 100;
+  if (tier === "tier_1_5x") return 70;
+  if (tier === "tier_1_3x") return 50;
+  return 0;
+}
+
+// ==================== B. SPOUSE FACTORS (Max 40) ====================
 
 function scoreSpouseEducation(level: EducationLevel): number {
   const table: Record<EducationLevel, number> = {
@@ -301,38 +370,53 @@ function scoreTransferTradeCertificate(
   return 25;
 }
 
-// ==================== D. ADDITIONAL POINTS ====================
+// ==================== D. ADDITIONAL POINTS (Max 600) ====================
 
 function scoreSibling(hasSibling: boolean): number {
   return hasSibling ? 15 : 0;
 }
 
-function scoreFrenchAdditional(
-  french: CrsInput["french"],
-  firstLang: LanguageScores
-): number {
-  const frenchAll7Plus =
-    french.nclc_reading >= 7 &&
-    french.nclc_writing >= 7 &&
-    french.nclc_speaking >= 7 &&
-    french.nclc_listening >= 7;
-  if (!frenchAll7Plus) return 0;
+export function resolveFrenchAndEnglishScores(input: CrsInput): {
+  french: LanguageScores;
+  english: LanguageScores | null;
+} {
+  const explicitFrench: LanguageScores = {
+    reading_clb: input.french?.nclc_reading ?? 0,
+    writing_clb: input.french?.nclc_writing ?? 0,
+    speaking_clb: input.french?.nclc_speaking ?? 0,
+    listening_clb: input.french?.nclc_listening ?? 0,
+  };
 
-  const englishAll4OrLess =
-    firstLang.reading_clb <= 4 &&
-    firstLang.writing_clb <= 4 &&
-    firstLang.speaking_clb <= 4 &&
-    firstLang.listening_clb <= 4;
+  let french: LanguageScores;
+  let english: LanguageScores | null;
 
-  const englishAll5Plus =
-    firstLang.reading_clb >= 5 &&
-    firstLang.writing_clb >= 5 &&
-    firstLang.speaking_clb >= 5 &&
-    firstLang.listening_clb >= 5;
+  if (isFrenchTest(input.first_language_test_type)) {
+    french = input.first_official_language;
+    english = input.second_official_language ?? null;
+  } else if (
+    isEnglishTest(input.first_language_test_type) &&
+    input.second_official_language &&
+    (isFrenchTest(input.second_language_test_type) || !input.second_language_test_type)
+  ) {
+    french = input.second_official_language;
+    english = input.first_official_language;
+  } else {
+    french = explicitFrench;
+    english = input.first_official_language;
+  }
 
-  if (englishAll4OrLess) return 25;
-  if (englishAll5Plus) return 50;
-  return 0;
+  if (!hasPositiveScore(french) && hasPositiveScore(explicitFrench)) {
+    french = explicitFrench;
+  }
+
+  return { french, english };
+}
+
+function scoreFrenchAdditional(input: CrsInput): number {
+  const { french, english } = resolveFrenchAndEnglishScores(input);
+  if (!allAbilitiesAtLeast(french, 7)) return 0;
+  if (english && allAbilitiesAtLeast(english, 5)) return 50;
+  return 25;
 }
 
 function scoreEducationInCanada(eduCa: CrsInput["education_in_canada"]): number {
@@ -352,8 +436,9 @@ export function calculateCrs(input: CrsInput): CrsOutput {
   // Use "without spouse" grid when spouse is not accompanying (spouse_coming = No)
   // or when spouse is Canadian PR/citizen (not in application). Spouse data exists only when accompanying.
   const hasSpouse = !!input.has_spouse && !!input.spouse;
+  const lmiMax = hasSpouse ? 140 : 150;
 
-  // A. Core human capital
+  // A. Core / human capital (max 530 with spouse / 570 without spouse)
   const agePoints = scoreAge(input.age, hasSpouse);
   const eduCorePoints = scoreEducationCore(input.education_level, hasSpouse);
 
@@ -380,16 +465,28 @@ export function calculateCrs(input: CrsInput): CrsOutput {
     );
   }
 
-  const caWorkPoints = scoreCanadianWorkCore(
+  // Labour market integration: higher of Canadian work experience (base + high-wage extra)
+  // OR qualifying high-wage job offer (never combined).
+  const caWorkBasePoints = scoreCanadianWorkCore(
     input.canadian_work_experience_years,
     hasSpouse
   );
+  const caWorkHighWageExtra = scoreCanadianWorkHighWageExtra(
+    input.canadian_work_high_wage_tier,
+    input.canadian_work_experience_years
+  );
+  const caWorkTotal = clamp(caWorkBasePoints + caWorkHighWageExtra, 0, lmiMax);
+  const jobOfferPoints = scoreHighWageJobOffer(
+    input.has_valid_job_offer,
+    input.job_offer_high_wage_tier
+  );
+  const labourMarketIntegration = clamp(Math.max(caWorkTotal, jobOfferPoints), 0, lmiMax);
 
   let coreHumanCapital =
-    agePoints + eduCorePoints + firstLangPoints + secondLangPoints + caWorkPoints;
-  coreHumanCapital = clamp(coreHumanCapital, 0, hasSpouse ? 460 : 500);
+    agePoints + eduCorePoints + firstLangPoints + secondLangPoints + labourMarketIntegration;
+  coreHumanCapital = clamp(coreHumanCapital, 0, hasSpouse ? 530 : 570);
 
-  // B. Spouse factors
+  // B. Spouse factors (max 40)
   let spouseEduPoints = 0;
   let spouseLangPoints = 0;
   let spouseWorkPoints = 0;
@@ -414,7 +511,7 @@ export function calculateCrs(input: CrsInput): CrsOutput {
     40
   );
 
-  // C. Skill transferability (max 100)
+  // C. Skill transferability (max 100 total; each paired group capped at 50)
   const eduLangTransfer = scoreTransferEducationLanguage(
     input.education_level,
     input.first_official_language
@@ -436,16 +533,14 @@ export function calculateCrs(input: CrsInput): CrsOutput {
     input.first_official_language
   );
 
-  // Education = edu+language + edu+Canadian work (each sub-factor max 50)
-  // Foreign work = foreign+language + foreign+Canadian work (each sub-factor max 50)
-  const educationTransfer = eduLangTransfer + eduCaWorkTransfer;
-  const foreignWorkTransfer = foreignLangTransfer + foreignCaWorkTransfer;
+  const educationTransfer = clamp(eduLangTransfer + eduCaWorkTransfer, 0, 50);
+  const foreignWorkTransfer = clamp(foreignLangTransfer + foreignCaWorkTransfer, 0, 50);
   let skillTransferability = educationTransfer + foreignWorkTransfer + tradeTransfer;
   skillTransferability = clamp(skillTransferability, 0, 100);
 
-  // D. Additional points
+  // D. Additional points (max 600)
   const siblingPoints = scoreSibling(input.has_sibling_in_canada);
-  const frenchAdditional = scoreFrenchAdditional(input.french, input.first_official_language);
+  const frenchAdditional = scoreFrenchAdditional(input);
   const eduCanadaAdditional = scoreEducationInCanada(input.education_in_canada);
   const pnpPoints = scorePNP(input.has_provincial_nomination);
 
@@ -471,7 +566,11 @@ export function calculateCrs(input: CrsInput): CrsOutput {
       education_core: eduCorePoints,
       first_language_core: firstLangPoints,
       second_language_core: secondLangPoints,
-      canadian_work_core: caWorkPoints,
+      canadian_work_core: caWorkBasePoints,
+      canadian_work_high_wage_extra: caWorkHighWageExtra,
+      canadian_work_total: caWorkTotal,
+      job_offer_high_wage: jobOfferPoints,
+      labour_market_integration: labourMarketIntegration,
       spouse_education: spouseEduPoints,
       spouse_language: spouseLangPoints,
       spouse_canadian_work: spouseWorkPoints,

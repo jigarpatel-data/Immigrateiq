@@ -2,7 +2,7 @@ import type { Draw } from "@/lib/draw-types";
 import type { DrawTrackerUiFilters } from "@/lib/draw-tracker-ui-stash";
 import { hasActiveDrawTrackerFilters } from "@/lib/draw-tracker-ui-stash";
 
-export const DRAW_TRACKER_FILTERED_STASH_KEY = "immigrateiq:draw-tracker:filtered:v1";
+export const DRAW_TRACKER_FILTERED_STASH_KEY = "nextstop:draw-tracker:filtered:v1";
 /** Short TTL — stale preview is refreshed in the background. */
 const FILTERED_STASH_MAX_AGE_MS = 1000 * 60 * 10;
 

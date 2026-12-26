@@ -10,6 +10,7 @@ interface TypedTextProps {
   deleteSpeed?: number;
   delayAfterTyping?: number;
   loop?: boolean;
+  className?: string;
 }
 
 export const TypedText = ({
@@ -18,6 +19,7 @@ export const TypedText = ({
   deleteSpeed = 50,
   delayAfterTyping = 1500,
   loop = true,
+  className,
 }: TypedTextProps) => {
   const [text, setText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
@@ -63,8 +65,9 @@ export const TypedText = ({
   }, [text, isDeleting, charIndex, loopNum, strings, typeSpeed, deleteSpeed, delayAfterTyping, loop]);
 
   return (
-    <span className="text-muted-foreground relative">
+    <span className={cn("text-muted-foreground relative", className)} aria-hidden="true">
         {text}
+        <span className="inline-block w-px h-[1em] ml-0.5 align-[-0.1em] bg-current animate-pulse" />
     </span>
   );
 };

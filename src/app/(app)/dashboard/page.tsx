@@ -29,12 +29,25 @@ import {
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Bar, BarChart, CartesianGrid, XAxis, Pie, PieChart } from "recharts";
-import { TrendingUp, Target, Users, CheckCircle, Calculator, Sparkles, Maximize2, Minimize2 } from "lucide-react";
+import { TrendingUp, Target, Users, CheckCircle, Calculator, Sparkles, Bot, Maximize2, Minimize2, Briefcase } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { subscribeCrsScore, subscribeHypotheticalCrsScore, type CrsScoreDocument } from "@/lib/crs-storage";
-import { subscribeOntarioIndemandScore, type OntarioIndemandScoreDocument } from "@/lib/ontario-indemand-storage";
-import { subscribeOntarioInternationalStudentScore, type OntarioInternationalStudentScoreDocument } from "@/lib/ontario-international-student-storage";
-import { subscribeOntarioForeignWorkerScore, type OntarioForeignWorkerScoreDocument } from "@/lib/ontario-foreign-worker-storage";
+import { useToast } from "@/hooks/use-toast";
+import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
+import { OwpsNocPicker } from "@/components/owps-noc-picker";
+import {
+  getHighWagePointsForTier,
+  getHighWageTierLabel,
+} from "@/lib/ircc-high-wage-nocs";
+import { subscribeCrsScore, subscribeHypotheticalCrsScore, subscribeCrsAiScore, type CrsScoreDocument } from "@/lib/crs-storage";
+import {
+  subscribeOntarioWorkforcePriorityScore,
+  subscribeOntarioWorkforcePriorityAiScore,
+  type OntarioWorkforcePriorityScoreDocument,
+} from "@/lib/ontario-workforce-priority-storage";
+import {
+  subscribeBcSkillsImmigrationScore,
+  type BcSkillsImmigrationScoreDocument,
+} from "@/lib/bc-skills-immigration-storage";
 import { subscribeDashboardPreferences, type DashboardCardPreferences } from "@/lib/dashboard-preferences";
 import { getSupabaseDraws } from "@/lib/supabase-draws";
 import { TRACKED_PROGRAMS } from "@/lib/program-tracker-data";
@@ -54,77 +67,77 @@ function formatFirestoreDate(ts: unknown): string {
   return "—";
 }
 
-const chartData = [
-  { month: "January", score: 480 },
-  { month: "February", score: 485 },
-  { month: "March", score: 490 },
-  { month: "April", score: 488 },
-  { month: "May", score: 495 },
-  { month: "June", score: 501 },
-];
+type RecentDrawRow = {
+  id: string;
+  date: string;
+  program: string;
+  invitations: string;
+  score: string;
+};
 
 const chartConfig = {
   score: {
-    label: "CRS Score",
+    label: "CRS Cutoff",
     color: "hsl(var(--chart-1))",
+  },
+  yours: {
+    label: "Your CRS",
+    color: "hsl(var(--chart-2))",
   },
 } satisfies ChartConfig;
 
-const eligibilityData = [
-  { program: "Express Entry", value: 45, fill: "hsl(var(--chart-1))" },
-  { program: "PNP", value: 30, fill: "hsl(var(--chart-2))" },
-  { program: "Other", value: 25, fill: "hsl(var(--chart-3))" },
-];
-
 const eligibilityConfig = {
     value: {
-      label: "Eligibility",
+      label: "Scores saved",
     },
     "Express Entry": {
       label: "Express Entry",
       color: "hsl(var(--chart-1))",
     },
     PNP: {
-      label: "PNP",
+      label: "PNP Streams",
       color: "hsl(var(--chart-2))",
     },
     Other: {
-      label: "Other",
+      label: "Not calculated",
       color: "hsl(var(--chart-3))",
     },
 } satisfies ChartConfig;
 
-
-const recentDraws = [
-  { date: "2024-07-19", program: "General", invitations: "4,500", score: "522" },
-  { date: "2024-07-02", program: "PNP", invitations: "1,250", score: "698" },
-  { date: "2024-06-19", program: "General", invitations: "3,000", score: "525" },
-  { date: "2024-05-31", program: "CEC", invitations: "3,000", score: "522" },
-  { date: "2024-05-30", program: "PNP", invitations: "2,985", score: "676" },
-];
-
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const {
+    primaryOccupation,
+    loading: primaryOccLoading,
+    saving: primaryOccSaving,
+    saveFromMatch: savePrimaryOccupation,
+    clear: clearPrimaryOccupation,
+  } = usePrimaryOccupation();
+  const [editingPrimaryOcc, setEditingPrimaryOcc] = useState(false);
   const userId = user?.uid ?? "";
   const hydratedUserRef = useRef<string | null>(null);
 
   const [crsScore, setCrsScore] = useState<CrsScoreDocument | null>(null);
+  const [crsAiScore, setCrsAiScore] = useState<CrsScoreDocument | null>(null);
   const [hypotheticalScore, setHypotheticalScore] = useState<CrsScoreDocument | null>(null);
-  const [ontarioScore, setOntarioScore] = useState<OntarioIndemandScoreDocument | null>(null);
-  const [ontarioStudentScore, setOntarioStudentScore] = useState<OntarioInternationalStudentScoreDocument | null>(null);
-  const [ontarioForeignWorkerScore, setOntarioForeignWorkerScore] = useState<OntarioForeignWorkerScoreDocument | null>(null);
+  const [owpsScore, setOwpsScore] = useState<OntarioWorkforcePriorityScoreDocument | null>(null);
+  const [owpsAiScore, setOwpsAiScore] = useState<OntarioWorkforcePriorityScoreDocument | null>(null);
+  const [bcSiScore, setBcSiScore] = useState<BcSkillsImmigrationScoreDocument | null>(null);
   const [dashboardPrefs, setDashboardPrefs] = useState<DashboardCardPreferences>({
     showCurrentCrs: true,
     showHypotheticalCrs: true,
-    showOntarioIndemand: true,
-    showOntarioInternationalStudent: true,
-    showOntarioForeignWorker: true,
+    showOntarioWorkforcePriority: true,
+    showOntarioWorkforcePriorityAi: true,
+    showBcSkillsImmigration: true,
   });
   const [firestoreReady, setFirestoreReady] = useState(false);
   const [ontarioTableOpen, setOntarioTableOpen] = useState(true);
   const [latestDraw, setLatestDraw] = useState<DashboardLatestDraw | null>(null);
   const [latestDrawLoading, setLatestDrawLoading] = useState(true);
   const [latestDrawRefreshing, setLatestDrawRefreshing] = useState(false);
+  const [recentDraws, setRecentDraws] = useState<RecentDrawRow[]>([]);
+  const [recentDrawsLoading, setRecentDrawsLoading] = useState(true);
 
   /** Restore cached dashboard snapshot before paint (per user). */
   useLayoutEffect(() => {
@@ -145,19 +158,19 @@ export default function DashboardPage() {
     }
     if (stash.hasValidScores) {
       setCrsScore(stash.crsScore);
+      setCrsAiScore(stash.crsAiScore);
       setHypotheticalScore(stash.hypotheticalScore);
-      setOntarioScore(stash.ontarioScore);
-      setOntarioStudentScore(stash.ontarioStudentScore);
-      setOntarioForeignWorkerScore(stash.ontarioForeignWorkerScore);
+      setOwpsScore(stash.owpsScore);
+      setOwpsAiScore(stash.owpsAiScore);
+      setBcSiScore(stash.bcSiScore);
       setDashboardPrefs(stash.dashboardPrefs);
       setFirestoreReady(true);
     }
   }, [userId]);
 
-  const showOntarioSection =
-    dashboardPrefs.showOntarioIndemand ||
-    dashboardPrefs.showOntarioInternationalStudent ||
-    dashboardPrefs.showOntarioForeignWorker;
+  const showOtherScoresSection =
+    dashboardPrefs.showOntarioWorkforcePriority ||
+    dashboardPrefs.showBcSkillsImmigration;
 
   useEffect(() => {
     if (!user) return;
@@ -177,10 +190,11 @@ export default function DashboardPage() {
 
       unsubs.push(
         subscribeCrsScore(user.uid, setCrsScore),
+        subscribeCrsAiScore(user.uid, setCrsAiScore),
         subscribeHypotheticalCrsScore(user.uid, setHypotheticalScore),
-        subscribeOntarioIndemandScore(user.uid, setOntarioScore),
-        subscribeOntarioInternationalStudentScore(user.uid, setOntarioStudentScore),
-        subscribeOntarioForeignWorkerScore(user.uid, setOntarioForeignWorkerScore),
+        subscribeOntarioWorkforcePriorityScore(user.uid, setOwpsScore),
+        subscribeOntarioWorkforcePriorityAiScore(user.uid, setOwpsAiScore),
+        subscribeBcSkillsImmigrationScore(user.uid, setBcSiScore),
         subscribeDashboardPreferences(user.uid, setDashboardPrefs)
       );
     })();
@@ -197,20 +211,22 @@ export default function DashboardPage() {
     writeDashboardStash(userId, {
       ontarioTableOpen,
       crsScore,
+      crsAiScore,
       hypotheticalScore,
-      ontarioScore,
-      ontarioStudentScore,
-      ontarioForeignWorkerScore,
+      owpsScore,
+      owpsAiScore,
+      bcSiScore,
       dashboardPrefs,
     });
   }, [
     userId,
     ontarioTableOpen,
     crsScore,
+    crsAiScore,
     hypotheticalScore,
-    ontarioScore,
-    ontarioStudentScore,
-    ontarioForeignWorkerScore,
+    owpsScore,
+    owpsAiScore,
+    bcSiScore,
     dashboardPrefs,
   ]);
 
@@ -219,7 +235,7 @@ export default function DashboardPage() {
     writeDashboardStash(userId, { latestDraw });
   }, [userId, latestDraw]);
 
-  /** Stale-while-revalidate: show cached latest draw, refresh in background. */
+  /** Stale-while-revalidate: show cached latest draw, refresh recent draws in background. */
   useEffect(() => {
     if (!userId) return;
 
@@ -230,13 +246,24 @@ export default function DashboardPage() {
     } else {
       setLatestDrawRefreshing(true);
     }
+    setRecentDrawsLoading(true);
 
     let active = true;
     void (async () => {
       try {
         const result = await getSupabaseDraws(undefined, { province: "Express Entry" });
         if (!active) return;
-        const first = result.draws?.[0];
+        const draws = result.draws ?? [];
+        const mapped: RecentDrawRow[] = draws.slice(0, 8).map((d) => ({
+          id: d.id,
+          date: d.fields["Draw Date"] ?? "—",
+          program: d.fields["Category"] || d.fields["Province"] || "Express Entry",
+          invitations: d.fields["Total Draw Invitations"] ?? "—",
+          score: d.fields["Score"] ?? "—",
+        }));
+        setRecentDraws(mapped);
+
+        const first = draws[0];
         if (first) {
           const draw: DashboardLatestDraw = {
             score: first.fields["Score"] ?? "—",
@@ -250,11 +277,12 @@ export default function DashboardPage() {
           writeDashboardStash(userId, { latestDraw: null });
         }
       } catch (e) {
-        console.warn("[dashboard] failed to fetch latest draw:", e);
+        console.warn("[dashboard] failed to fetch draws:", e);
       } finally {
         if (active) {
           setLatestDrawLoading(false);
           setLatestDrawRefreshing(false);
+          setRecentDrawsLoading(false);
         }
       }
     })();
@@ -262,6 +290,33 @@ export default function DashboardPage() {
       active = false;
     };
   }, [userId]);
+
+  const chartData = (() => {
+    const points = recentDraws
+      .slice(0, 6)
+      .map((d) => {
+        const n = Number(String(d.score).replace(/,/g, ""));
+        const label = d.date.length >= 7 ? d.date.slice(0, 7) : d.date;
+        return {
+          month: label,
+          score: Number.isFinite(n) ? n : 0,
+        };
+      })
+      .reverse();
+    return points.length > 0 ? points : [{ month: "—", score: 0 }];
+  })();
+
+  const eligibilityData = (() => {
+    const ee = crsScore ? 1 : 0;
+    const pnp = (owpsScore ? 1 : 0) + (bcSiScore ? 1 : 0);
+    if (!ee && !pnp) {
+      return [{ program: "Other", value: 1, fill: "hsl(var(--chart-3))" }];
+    }
+    const rows: { program: string; value: number; fill: string }[] = [];
+    if (ee) rows.push({ program: "Express Entry", value: ee, fill: "hsl(var(--chart-1))" });
+    if (pnp) rows.push({ program: "PNP", value: pnp, fill: "hsl(var(--chart-2))" });
+    return rows;
+  })();
 
   const eligibilityStatus = (() => {
     if (!firestoreReady || latestDrawLoading) return null;
@@ -273,6 +328,152 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <Card className="border shadow-sm">
+        <CardContent className="p-4 sm:p-5">
+          {primaryOccLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-8 w-full max-w-md" />
+            </div>
+          ) : primaryOccupation && !editingPrimaryOcc ? (
+            (() => {
+              const pts = getHighWagePointsForTier(primaryOccupation.highWageTier);
+              const isHighWage = primaryOccupation.highWageTier !== "none";
+              return (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      <span>Primary Occupation</span>
+                    </div>
+                    <p className="text-base font-semibold leading-snug text-foreground">
+                      <span className="font-mono">{primaryOccupation.nocCode}</span>
+                      {" — "}
+                      {primaryOccupation.jobTitle}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">TEER {primaryOccupation.teer}</Badge>
+                      <Badge variant={primaryOccupation.teer <= 3 ? "secondary" : "outline"}>
+                        {primaryOccupation.teer <= 3
+                          ? "Express Entry Eligible"
+                          : "Check PNP Pathways"}
+                      </Badge>
+                      {isHighWage ? (
+                        <Badge
+                          variant="secondary"
+                          className="border-accent/40 bg-accent/15 text-foreground"
+                        >
+                          High-Wage · {getHighWageTierLabel(primaryOccupation.highWageTier)} (+
+                          {pts.workExtra} work / {pts.jobOffer} job offer)
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="font-normal text-muted-foreground"
+                        >
+                          Standard wage
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/program-finder">Eligible Programs</Link>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/draw-tracker?noc=${primaryOccupation.nocCode}`}>
+                        Relevant Draws
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setEditingPrimaryOcc(true)}
+                    >
+                      Change
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Briefcase className="h-4 w-4 text-accent" aria-hidden />
+                    <h2 className="text-sm font-semibold">Primary Occupation</h2>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Add your current occupation.
+                  </p>
+                </div>
+                {primaryOccupation && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={primaryOccSaving}
+                      onClick={() => setEditingPrimaryOcc(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={primaryOccSaving}
+                      onClick={async () => {
+                        const { error } = await clearPrimaryOccupation();
+                        if (error) {
+                          toast({
+                            variant: "destructive",
+                            title: "Could not clear occupation",
+                            description: error,
+                          });
+                        } else {
+                          setEditingPrimaryOcc(false);
+                          toast({ title: "Primary occupation cleared" });
+                        }
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <OwpsNocPicker
+                label="Search by job title or 5-digit NOC"
+                showHighWageBadge
+                showOwpsMapping={false}
+                hideSelectedBanner
+                disabled={primaryOccSaving}
+                onSelect={async (match) => {
+                  const { error } = await savePrimaryOccupation(match);
+                  if (error) {
+                    toast({
+                      variant: "destructive",
+                      title: "Could not save primary occupation",
+                      description: error,
+                    });
+                  } else {
+                    setEditingPrimaryOcc(false);
+                    toast({
+                      title: "Primary occupation saved",
+                      description: `NOC ${match.nocCode} (${getHighWageTierLabel(
+                        match.highWageTier
+                      )})`,
+                    });
+                  }
+                }}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {dashboardPrefs.showCurrentCrs && (
         <Card>
@@ -328,6 +529,53 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
         )}
+        <Card>
+          <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="min-w-0 flex-1 text-sm font-medium leading-snug break-words">
+              CRS Score (AI)
+            </CardTitle>
+            <Bot className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {!firestoreReady ? (
+              <>
+                <Skeleton className="h-8 w-24 mb-2" />
+                <Skeleton className="h-3 w-36" />
+              </>
+            ) : crsAiScore ? (
+              <>
+                <div className="text-xl md:text-2xl font-bold">{crsAiScore.result.total_crs}</div>
+                <p className="text-xs text-muted-foreground">
+                  {crsAiScore.updatedAt && "seconds" in crsAiScore.updatedAt
+                    ? `Saved ${new Date(crsAiScore.updatedAt.seconds * 1000).toLocaleDateString()}`
+                    : "From AI interview"}
+                </p>
+                <Link href="/crs-ai-calculator">
+                  <Button
+                    variant="link"
+                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
+                  >
+                    Recalculate with AI
+                  </Button>
+                </Link>
+              </>
+            ) : (
+              <>
+                <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
+                <p className="text-xs text-muted-foreground">No AI CRS score saved yet</p>
+                <Link href="/crs-ai-calculator">
+                  <Button
+                    variant="link"
+                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
+                  >
+                    <Calculator className="h-3 w-3 mr-1 inline" />
+                    Calculate with AI
+                  </Button>
+                </Link>
+              </>
+            )}
+          </CardContent>
+        </Card>
         {dashboardPrefs.showHypotheticalCrs && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -460,7 +708,7 @@ export default function DashboardPage() {
           <CardContent>
             <div className="text-xl md:text-2xl font-bold">{TRACKED_PROGRAMS.length}</div>
             <p className="text-xs text-muted-foreground">
-              Programs tracked by Immigrateiq
+              Programs tracked by Next Stop
             </p>
             <Link href="/program-tracker">
               <Button variant="link" className="h-auto w-full justify-start p-0 text-xs mt-1">
@@ -471,7 +719,7 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {showOntarioSection && (
+      {showOtherScoresSection && (
         <Card>
           <CardHeader
             className={cn(
@@ -515,18 +763,20 @@ export default function DashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {dashboardPrefs.showOntarioIndemand && (
+                    {dashboardPrefs.showOntarioWorkforcePriority && (
                       <TableRow>
-                        <TableCell className="font-medium">Ontario In-Demand Skills</TableCell>
+                        <TableCell className="font-medium">
+                          Ontario Workforce Priority
+                        </TableCell>
                         <TableCell>
                           {!firestoreReady ? (
                             <Skeleton className="h-4 w-16" />
-                          ) : ontarioScore ? (
+                          ) : owpsScore ? (
                             <span>
-                              {ontarioScore.result.totalScore}
+                              {owpsScore.result.totalScore}
                               <span className="text-muted-foreground">
                                 {" "}
-                                / {ontarioScore.result.maxScore}
+                                / {owpsScore.result.maxScore}
                               </span>
                             </span>
                           ) : (
@@ -537,13 +787,15 @@ export default function DashboardPage() {
                           {!firestoreReady ? (
                             <Skeleton className="h-4 w-20" />
                           ) : (
-                            formatFirestoreDate(ontarioScore?.updatedAt)
+                            formatFirestoreDate(owpsScore?.updatedAt)
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Link href="/ontario-indemand-calculator?from=dashboard">
+                          <Link href="/ontario-workforce-priority-calculator?from=dashboard">
                             <Button variant="link" className="h-auto p-0 text-sm">
-                              {ontarioScore ? "Recalculate" : (
+                              {owpsScore ? (
+                                "Recalculate"
+                              ) : (
                                 <>
                                   <Calculator className="h-3 w-3 mr-1 inline" />
                                   Calculate EOI
@@ -554,18 +806,20 @@ export default function DashboardPage() {
                         </TableCell>
                       </TableRow>
                     )}
-                    {dashboardPrefs.showOntarioInternationalStudent && (
+                    {dashboardPrefs.showBcSkillsImmigration && (
                       <TableRow>
-                        <TableCell className="font-medium">Ontario International Student</TableCell>
+                        <TableCell className="font-medium">
+                          BC Skills Immigration
+                        </TableCell>
                         <TableCell>
                           {!firestoreReady ? (
                             <Skeleton className="h-4 w-16" />
-                          ) : ontarioStudentScore ? (
+                          ) : bcSiScore ? (
                             <span>
-                              {ontarioStudentScore.result.totalScore}
+                              {bcSiScore.result.totalScore}
                               <span className="text-muted-foreground">
                                 {" "}
-                                / {ontarioStudentScore.result.maxScore}
+                                / {bcSiScore.result.maxScore}
                               </span>
                             </span>
                           ) : (
@@ -576,55 +830,18 @@ export default function DashboardPage() {
                           {!firestoreReady ? (
                             <Skeleton className="h-4 w-20" />
                           ) : (
-                            formatFirestoreDate(ontarioStudentScore?.updatedAt)
+                            formatFirestoreDate(bcSiScore?.updatedAt)
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Link href="/ontario-international-student-calculator?from=dashboard">
+                          <Link href="/bc-skills-immigration-calculator?from=dashboard">
                             <Button variant="link" className="h-auto p-0 text-sm">
-                              {ontarioStudentScore ? "Recalculate" : (
+                              {bcSiScore ? (
+                                "Recalculate"
+                              ) : (
                                 <>
                                   <Calculator className="h-3 w-3 mr-1 inline" />
-                                  Calculate EOI
-                                </>
-                              )}
-                            </Button>
-                          </Link>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {dashboardPrefs.showOntarioForeignWorker && (
-                      <TableRow>
-                        <TableCell className="font-medium">Ontario Foreign Worker</TableCell>
-                        <TableCell>
-                          {!firestoreReady ? (
-                            <Skeleton className="h-4 w-16" />
-                          ) : ontarioForeignWorkerScore ? (
-                            <span>
-                              {ontarioForeignWorkerScore.result.totalScore}
-                              <span className="text-muted-foreground">
-                                {" "}
-                                / {ontarioForeignWorkerScore.result.maxScore}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                          {!firestoreReady ? (
-                            <Skeleton className="h-4 w-20" />
-                          ) : (
-                            formatFirestoreDate(ontarioForeignWorkerScore?.updatedAt)
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Link href="/ontario-foreign-worker-calculator?from=dashboard">
-                            <Button variant="link" className="h-auto p-0 text-sm">
-                              {ontarioForeignWorkerScore ? "Recalculate" : (
-                                <>
-                                  <Calculator className="h-3 w-3 mr-1 inline" />
-                                  Calculate EOI
+                                  Calculate Score
                                 </>
                               )}
                             </Button>
@@ -643,8 +860,8 @@ export default function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="hidden sm:block">
           <CardHeader>
-            <CardTitle>CRS Score Trend</CardTitle>
-            <CardDescription>Your estimated score over the last 6 months.</CardDescription>
+            <CardTitle>CRS Cutoff Trend</CardTitle>
+            <CardDescription>Recent Express Entry draw CRS cutoffs.</CardDescription>
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="h-64 w-full">
@@ -655,7 +872,6 @@ export default function DashboardPage() {
                   tickLine={false}
                   tickMargin={10}
                   axisLine={false}
-                  tickFormatter={(value) => value.slice(0, 3)}
                 />
                 <ChartTooltip
                   cursor={false}
@@ -668,8 +884,10 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Program Eligibility</CardTitle>
-            <CardDescription>Breakdown of your potential eligibility.</CardDescription>
+            <CardTitle>Score Coverage</CardTitle>
+            <CardDescription>
+              Calculators you have saved (Express Entry CRS vs PNP streams).
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-center">
              <ChartContainer
@@ -704,6 +922,21 @@ export default function DashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {recentDrawsLoading && recentDraws.length === 0 ? (
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : recentDraws.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No draw data available.{" "}
+              <Link href="/draw-tracker" className="underline underline-offset-2">
+                Open Draw Tracker
+              </Link>
+            </p>
+          ) : (
+          <>
           <div className="hidden lg:block">
             <div className="relative w-full overflow-auto">
               <Table>
@@ -717,7 +950,7 @@ export default function DashboardPage() {
                 </TableHeader>
                 <TableBody>
                   {recentDraws.map((draw) => (
-                    <TableRow key={draw.date}>
+                    <TableRow key={draw.id}>
                       <TableCell className="font-medium">{draw.date}</TableCell>
                       <TableCell>
                         <Badge variant={'outline'} className="font-normal">{draw.program}</Badge>
@@ -732,7 +965,7 @@ export default function DashboardPage() {
           </div>
           <div className="grid gap-4 lg:hidden">
             {recentDraws.map((draw) => (
-              <div key={draw.date} className="rounded-lg border p-4 space-y-3">
+              <div key={draw.id} className="rounded-lg border p-4 space-y-3">
                 <div className="flex justify-between items-center">
                   <span className="font-semibold text-sm">{draw.date}</span>
                   <Badge variant={'outline'} className="font-normal">{draw.program}</Badge>
@@ -748,6 +981,8 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
+          </>
+          )}
         </CardContent>
       </Card>
     </div>

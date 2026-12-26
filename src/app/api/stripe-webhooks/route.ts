@@ -1,16 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { db } from "@/lib/firebase";
-import {
-  collection,
-  doc,
-  getDocs,
-  query,
-  setDoc,
-  where,
-} from "firebase/firestore";
+import { getAdminFirestore } from "@/lib/firebase-admin";
 
-// Disable Next.js body parsing — we need the raw body for Stripe signature verification.
 export const dynamic = "force-dynamic";
 
 function getStripe(): Stripe | null {
@@ -31,18 +22,16 @@ function inferPlanTier(subscription: Stripe.Subscription): "basic" | "premium" |
   return null;
 }
 
-/**
- * Find the Firebase UID for a Stripe customer ID by querying the customers collection.
- * The Firebase Stripe Extension stores stripeId on the customer document.
- */
 async function findUidByStripeCustomerId(customerId: string): Promise<string | null> {
-  if (!db) return null;
   try {
-    const customersRef = collection(db, "customers");
-    const q = query(customersRef, where("stripeId", "==", customerId));
-    const snap = await getDocs(q);
+    const db = getAdminFirestore();
+    const snap = await db
+      .collection("customers")
+      .where("stripeId", "==", customerId)
+      .limit(1)
+      .get();
     if (snap.empty) return null;
-    return snap.docs[0].id;
+    return snap.docs[0]!.id;
   } catch (err) {
     console.warn("[stripe-webhook] Failed to look up customer by stripeId:", err);
     return null;
@@ -53,12 +42,11 @@ async function updateCustomerSubscription(
   uid: string,
   subscription: Stripe.Subscription
 ): Promise<void> {
-  if (!db) return;
+  const db = getAdminFirestore();
   const planTier = inferPlanTier(subscription);
-  const customerRef = doc(db, "customers", uid);
+  const customerRef = db.collection("customers").doc(uid);
 
-  await setDoc(
-    customerRef,
+  await customerRef.set(
     {
       plan_tier: planTier,
       subscriptionStatus: subscription.status,
@@ -66,23 +54,25 @@ async function updateCustomerSubscription(
     { merge: true }
   );
 
-  // Also update / create the subscription sub-document so useAuth can read it.
-  const subRef = doc(db, "customers", uid, "subscriptions", subscription.id);
-  await setDoc(
-    subRef,
-    {
-      status: subscription.status,
-      plan: planTier,
-      current_period_end: subscription.current_period_end,
-    },
-    { merge: true }
-  );
+  await customerRef
+    .collection("subscriptions")
+    .doc(subscription.id)
+    .set(
+      {
+        status: subscription.status,
+        plan: planTier,
+        current_period_end: subscription.current_period_end,
+      },
+      { merge: true }
+    );
 }
 
 async function clearCustomerSubscription(uid: string): Promise<void> {
-  if (!db) return;
-  const customerRef = doc(db, "customers", uid);
-  await setDoc(customerRef, { plan_tier: null, subscriptionStatus: "canceled" }, { merge: true });
+  const db = getAdminFirestore();
+  await db.collection("customers").doc(uid).set(
+    { plan_tier: null, subscriptionStatus: "canceled" },
+    { merge: true }
+  );
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -92,9 +82,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Stripe not configured." }, { status: 500 });
   }
 
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) {
-    console.warn("[stripe-webhook] STRIPE_WEBHOOK_SECRET is not set — skipping signature verification.");
+    console.error("[stripe-webhook] STRIPE_WEBHOOK_SECRET is not set — refusing unsigned webhooks.");
+    return NextResponse.json({ error: "Webhook not configured." }, { status: 500 });
   }
 
   const rawBody = await req.text();
@@ -102,12 +93,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   let event: Stripe.Event;
   try {
-    if (webhookSecret) {
-      event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-    } else {
-      // No secret configured — parse without verification (development only).
-      event = JSON.parse(rawBody) as Stripe.Event;
-    }
+    event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (err) {
     console.error("[stripe-webhook] Signature verification failed:", err);
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
@@ -117,38 +103,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     switch (event.type) {
       case "customer.subscription.updated": {
         const subscription = event.data.object as Stripe.Subscription;
-        const customerId = typeof subscription.customer === "string"
-          ? subscription.customer
-          : subscription.customer.id;
+        const customerId =
+          typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id;
 
         const uid = await findUidByStripeCustomerId(customerId);
         if (uid) {
           await updateCustomerSubscription(uid, subscription);
-          console.log(`[stripe-webhook] Updated subscription for uid=${uid}, status=${subscription.status}`);
+          console.log(
+            `[stripe-webhook] Updated subscription for uid=${uid}, status=${subscription.status}`
+          );
         } else {
-          console.warn(`[stripe-webhook] No Firebase UID found for Stripe customer ${customerId}`);
+          console.warn(
+            `[stripe-webhook] No Firebase UID found for Stripe customer ${customerId}`
+          );
         }
         break;
       }
 
       case "customer.subscription.deleted": {
         const subscription = event.data.object as Stripe.Subscription;
-        const customerId = typeof subscription.customer === "string"
-          ? subscription.customer
-          : subscription.customer.id;
+        const customerId =
+          typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id;
 
         const uid = await findUidByStripeCustomerId(customerId);
         if (uid) {
           await clearCustomerSubscription(uid);
           console.log(`[stripe-webhook] Cleared subscription for uid=${uid}`);
         } else {
-          console.warn(`[stripe-webhook] No Firebase UID found for Stripe customer ${customerId}`);
+          console.warn(
+            `[stripe-webhook] No Firebase UID found for Stripe customer ${customerId}`
+          );
         }
         break;
       }
 
       default:
-        // Acknowledge all other events without processing.
         break;
     }
   } catch (err) {

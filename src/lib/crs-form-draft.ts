@@ -1,4 +1,4 @@
-import type { CrsInput } from "@/lib/crs";
+import type { CrsInput, HighWageTier } from "@/lib/crs";
 
 export const CRS_FORM_DRAFT_VERSION = 1 as const;
 
@@ -38,7 +38,9 @@ export type CrsFormDraft = {
   secondTefScores: TestScores | null;
   secondTcfScores: TestScores | null;
   tradeCertificateAnswer: "select" | "yes" | "no";
+  canadianWorkHighWageTier?: "select" | HighWageTier;
   jobOfferAnswer: "select" | "yes" | "no";
+  jobOfferHighWageTier?: "select" | HighWageTier;
   nominationAnswer: "select" | "yes" | "no";
   siblingAnswer: "select" | "yes" | "no";
 };
@@ -68,7 +70,9 @@ export function buildCrsFormDraft(source: CrsFormDraftSource): CrsFormDraft {
     secondTefScores: cloneScores(source.secondTefScores),
     secondTcfScores: cloneScores(source.secondTcfScores),
     tradeCertificateAnswer: source.tradeCertificateAnswer,
+    canadianWorkHighWageTier: source.canadianWorkHighWageTier,
     jobOfferAnswer: source.jobOfferAnswer,
+    jobOfferHighWageTier: source.jobOfferHighWageTier,
     nominationAnswer: source.nominationAnswer,
     siblingAnswer: source.siblingAnswer,
   };
@@ -99,7 +103,9 @@ export type CrsFormDraftSetters = {
   setSecondTefScores: (value: TestScores | null) => void;
   setSecondTcfScores: (value: TestScores | null) => void;
   setTradeCertificateAnswer: (value: "select" | "yes" | "no") => void;
+  setCanadianWorkHighWageTier: (value: "select" | HighWageTier) => void;
   setJobOfferAnswer: (value: "select" | "yes" | "no") => void;
+  setJobOfferHighWageTier: (value: "select" | HighWageTier) => void;
   setNominationAnswer: (value: "select" | "yes" | "no") => void;
   setSiblingAnswer: (value: "select" | "yes" | "no") => void;
 };
@@ -127,7 +133,19 @@ export function applyCrsFormDraft(draft: CrsFormDraft, setters: CrsFormDraftSett
   setters.setSecondTefScores(cloneScores(draft.secondTefScores));
   setters.setSecondTcfScores(cloneScores(draft.secondTcfScores));
   setters.setTradeCertificateAnswer(draft.tradeCertificateAnswer);
+  setters.setCanadianWorkHighWageTier(
+    draft.canadianWorkHighWageTier ??
+      (draft.input.canadian_work_experience_years >= 1
+        ? draft.input.canadian_work_high_wage_tier ?? "none"
+        : "select")
+  );
   setters.setJobOfferAnswer(draft.jobOfferAnswer);
+  setters.setJobOfferHighWageTier(
+    draft.jobOfferHighWageTier ??
+      (draft.jobOfferAnswer === "yes"
+        ? draft.input.job_offer_high_wage_tier ?? "none"
+        : "select")
+  );
   setters.setNominationAnswer(draft.nominationAnswer);
   setters.setSiblingAnswer(draft.siblingAnswer);
 }
@@ -137,8 +155,9 @@ export function getHydratedStepIndices(visibleStepsLength: number): {
   answeredStepIndex: number;
 } {
   const maxIdx = Math.max(0, visibleStepsLength - 1);
+  // Wizard UI: start at the first question; mark all as answered for progress.
   return {
-    stepIndex: maxIdx,
+    stepIndex: 0,
     answeredStepIndex: maxIdx,
   };
 }

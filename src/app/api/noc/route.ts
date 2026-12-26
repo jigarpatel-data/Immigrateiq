@@ -6,6 +6,8 @@ import {
   searchNocByDescEmbedding,
   extractKeywords,
   mergeByHighestSimilarity,
+  mergeTitleEmbeddingAndKeyword,
+  primaryJobTitleFromQuery,
   classifyIntent,              // P5: replaces detectComparisonQuery + extractJobTitleWithAI + extractComparisonTerms
 } from "@/lib/noc";
 import type { Message, NocDbRow, NocResult, NocComparisonItem, NocComparisonResult } from "@/components/noc/types";
@@ -32,6 +34,7 @@ const TITLE_CONFIDENCE_THRESHOLD = 0.55  // P2: raised from 0.30
 
 type SearchMethod =
   | "title-embedding"
+  | "title-keyword"
   | "hybrid-embedding"
   | "keyword"
   | "keyword-raw"
@@ -489,6 +492,15 @@ async function buildAlternatesComparison(
 
 export async function POST(req: Request) {
   try {
+    const { requirePremium, authErrorResponse } = await import("@/lib/auth-server");
+    try {
+      await requirePremium();
+    } catch (authErr) {
+      const res = authErrorResponse(authErr);
+      if (res) return res;
+      throw authErr;
+    }
+
     const body = (await req.json()) as { messages?: Message[]; conversationState?: string };
     const messages = body.messages;
     const conversationState = body.conversationState;  // P4
@@ -667,70 +679,86 @@ export async function POST(req: Request) {
       console.log("[ROUTE] merged results:", dbResults.map((r) => r.noc_code))
 
     // ── SHORT PATH (< 50 words) ───────────────────────────────────────────────
+    // Extract job title from the question, then search job_title/example_titles
+    // with keywords in parallel with title embedding.
     } else {
-      console.log("[ROUTE] short path — stage 1 title embedding only")
+      const jobTitle = primaryJobTitleFromQuery(searchQuery, latestUserMessage)
+      const keywordQuery =
+        extractKeywords(jobTitle) || extractKeywords(searchQuery) || jobTitle
 
-      const titleRes = await cachedTitleEmbedding(searchQuery)
-      console.log("[ROUTE] stage 1 top similarity:", titleRes.topSimilarity)
+      console.log("[ROUTE] short path — title embedding + keyword column search")
+      console.log("[ROUTE] jobTitle:", jobTitle, "| keywordQuery:", keywordQuery)
 
-      if (!skipClarificationGate && titleRes.topSimilarity < TITLE_CONFIDENCE_THRESHOLD) {
-        // P3: Dynamic clarifying question instead of static template
-        console.log("[ROUTE] low confidence — building clarifying question")
+      const [titleRes, keywordRows] = await Promise.all([
+        cachedTitleEmbedding(jobTitle),
+        searchNocByKeyword(keywordQuery),
+      ])
 
-        const topCandidates = titleRes.results.slice(0, 3).map((r) => ({
-          code: r.noc_code,
-          title: r.job_title,
-          similarity: (r as NocDbRow & { similarity?: number }).similarity ?? 0,
-        }))
+      const merged = mergeTitleEmbeddingAndKeyword(titleRes.results, keywordRows, 8)
+      const topSimilarity = merged[0]?.similarity ?? 0
 
-        const top3WithRows = titleRes.results.slice(0, 3).map((r) => ({
-          code: r.noc_code,
-          title: r.job_title,
-          row: r as NocDbRow,
-        }))
+      console.log("[ROUTE] stage 1 embed top:", titleRes.topSimilarity)
+      console.log("[ROUTE] keyword hits:", keywordRows.map((r) => r.noc_code))
+      console.log("[ROUTE] merged top similarity:", topSimilarity)
 
-        // Run comparison table only — no AI clarifying question needed
-        const comparison = await buildAlternatesComparison(top3WithRows, latestUserMessage)
+      if (!skipClarificationGate && topSimilarity < TITLE_CONFIDENCE_THRESHOLD) {
+        if (merged.length === 0) {
+          console.log("[ROUTE] short path — no merged candidates, fall through")
+          dbResults = []
+          searchMethod = "title-keyword"
+        } else {
+          console.log("[ROUTE] low confidence — returning selectable top matches")
 
-        const clarifyingMessage = comparison
-          ? "Here are the top 3 matches based on your search. If you provide more details about your job duties and where you work, I can find a better match - or review the differences in the table below."
-          : "Here are the top 3 matches based on your search. If you provide more details about your job duties and where you work, I can help you find the right NOC code."
-
-        // P2: return alternates (not topCandidates) so the UI card fires
-        return NextResponse.json({
-          result: null,
-          searchMethod: "needs-more-info",
-          needsMoreInfo: true,
-          queryType,
-          alternates: titleRes.results.slice(0, 5).map((r) => ({
+          const top3WithRows = merged.slice(0, 3).map((r) => ({
             code: r.noc_code,
             title: r.job_title,
-            similarity: (r as NocDbRow & { similarity?: number }).similarity ?? 0,
-          })),
-          message: clarifyingMessage,
-          ...(comparison ? { alternatesComparison: comparison } : {}),
-        })
-      }
+            row: r as NocDbRow,
+          }))
 
-      if (skipClarificationGate) {
-        // P4: Second turn after clarification — run full hybrid for best match
+          const comparison = await buildAlternatesComparison(top3WithRows, latestUserMessage)
+          const shown = merged.slice(0, 5)
+          const n = Math.min(3, shown.length)
+          const clarifyingMessage = comparison
+            ? `Here are the top ${n} matches based on your search. If you provide more details about your job duties and where you work, I can find a better match — or review the differences in the table below.`
+            : `Here are the top ${n} matches based on your search. Select one below, or add more detail about your job duties and workplace so I can narrow it down.`
+
+          return NextResponse.json({
+            result: null,
+            searchMethod: "needs-more-info",
+            needsMoreInfo: true,
+            queryType,
+            alternates: shown.map((r) => ({
+              code: String(r.noc_code ?? "").trim(),
+              title: String(r.job_title ?? "").trim(),
+              similarity: r.similarity ?? 0,
+            })),
+            message: clarifyingMessage,
+            ...(comparison ? { alternatesComparison: comparison } : {}),
+          })
+        }
+      } else if (skipClarificationGate) {
+        // P4: Second turn after clarification — hybrid + keep keyword hits
         console.log("[ROUTE] awaiting_clarification — promoting to hybrid path")
         const descResults = await cachedDescEmbedding(retrievalContext)
-        dbResults = mergeByHighestSimilarity(titleRes.results, descResults, 8)
+        const hybrid = mergeByHighestSimilarity(titleRes.results, descResults, 8)
+        dbResults = mergeTitleEmbeddingAndKeyword(hybrid, keywordRows, 8)
         searchMethod = "hybrid-embedding"
-        console.log("[ROUTE] hybrid results:", dbResults.map((r) => r.noc_code))
+        console.log("[ROUTE] hybrid+keyword results:", dbResults.map((r) => r.noc_code))
       } else {
-        // P1: fix misleading log — use actual threshold constant
-        console.log(`[ROUTE] confident match (>=${TITLE_CONFIDENCE_THRESHOLD}) — returning result`)
-        dbResults = titleRes.results
-        searchMethod = "title-embedding"
+        console.log(
+          `[ROUTE] confident short match (>=${TITLE_CONFIDENCE_THRESHOLD}) — title+keyword`
+        )
+        dbResults = merged
+        searchMethod = "title-keyword"
       }
     }
 
-    // ── Keyword fallback — if all embeddings return nothing ───────────────────
+    // ── Keyword fallback — if short/long retrieval still empty ────────────────
     if (dbResults.length === 0) {
-      console.log("[ROUTE] embeddings empty — keyword fallback")
-      dbResults = await searchNocByKeyword(searchQuery)  // P1: renamed
+      const fallbackTitle = primaryJobTitleFromQuery(searchQuery, latestUserMessage)
+      const fallbackKw = extractKeywords(fallbackTitle) || fallbackTitle
+      console.log("[ROUTE] retrieval empty — keyword fallback:", fallbackKw)
+      dbResults = await searchNocByKeyword(fallbackKw)
       searchMethod = "keyword"
     }
 
@@ -738,7 +766,7 @@ export async function POST(req: Request) {
       console.log("[ROUTE] keyword empty — raw keyword fallback")
       const rawSource =
         messages.length > 1 ? extractKeywords(retrievalContext) : extractKeywords(latestUserMessage)
-      dbResults = await searchNocByKeyword(rawSource)  // P1: renamed
+      dbResults = await searchNocByKeyword(rawSource)
       searchMethod = "keyword-raw"
     }
 

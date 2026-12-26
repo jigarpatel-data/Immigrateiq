@@ -364,20 +364,26 @@ export default function NocChat({
       }
 
       // ── P2: Alternates card (needs-more-info with candidates) ─────────────
-      if (!body.result && body.needsMoreInfo) {
+      const alternateCandidates = (body.alternates ?? [])
+        .map((a) => ({
+          code: String(a.code ?? "").trim(),
+          title: String(a.title ?? "").trim(),
+          similarity: a.similarity ?? 0,
+        }))
+        .filter((a) => a.code.length > 0);
+
+      // Only enter this path when there are real candidates to show.
+      if (!body.result && alternateCandidates.length > 0) {
         await waitReasoningMinimum();
         clearStepTimers();
         await new Promise((r) => setTimeout(r, REVEAL_PAUSE_MS));
 
-        const candidates = (body.alternates ?? []).map((a) => ({
-          code: a.code,
-          title: a.title,
-          similarity: a.similarity ?? 0,
-        }));
-        const message = body.message ?? "Could you describe your role in more detail?";
+        const message =
+          body.message ??
+          "Here are possible NOC matches. Select one below, or add more detail about your duties.";
 
         const nocAlternates: NocAlternatesResult = {
-          candidates,
+          candidates: alternateCandidates,
           message,
           ...(body.alternatesComparison ? { comparison: body.alternatesComparison } : {}),
         };
@@ -386,7 +392,7 @@ export default function NocChat({
           role: "assistant",
           content: message,
           nocAlternates,
-          conversationState: "awaiting_clarification",  // P4
+          conversationState: "awaiting_clarification", // P4
           timestamp: new Date(),
         };
         setMessages((prev) => {

@@ -26,6 +26,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { CustomGoogleIcon } from "@/components/icons";
+import { BrandMark } from "@/components/brand-mark";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -180,7 +181,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         return;
       }
       if (user) {
-        await setSessionCookie();
+        await setSessionCookie(await user.getIdToken());
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
@@ -202,7 +203,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         return;
       }
       if (user) {
-        await setSessionCookie();
+        await setSessionCookie(await user.getIdToken());
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
@@ -320,7 +321,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         return;
       }
       if (user) {
-        await setSessionCookie();
+        await setSessionCookie(await user.getIdToken());
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
@@ -413,13 +414,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CustomGoogleIcon className="mr-2 h-5 w-5" />}
               Google
             </Button>
-            <p className="mt-4 text-center text-sm text-muted-foreground">
-              Have any account?{" "}
-              <Link href="/signin/auth" className="font-medium text-foreground underline underline-offset-2">
-                Sign in
-              </Link>
-            </p>
-            <p className="mt-3 text-center text-xs text-muted-foreground px-1 leading-relaxed">
+            <p className="mt-4 text-center text-xs text-muted-foreground px-1 leading-relaxed">
               By creating an account, you agree to the Terms of Service and Privacy Policy.
             </p>
           </div>
@@ -507,7 +502,9 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
             <AlertDialogHeader className="items-center text-center">
                <Link href="/" className="flex flex-col items-center gap-2 text-center">
                     
-                    <h1 className="text-xl font-bold">Immigrateiq</h1>
+                    <h1 className="text-xl">
+                      <BrandMark />
+                    </h1>
               </Link>
               <AlertDialogTitle>Forgot Password?</AlertDialogTitle>
               <AlertDialogDescription>

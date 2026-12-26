@@ -3,6 +3,7 @@
 import { unstable_cache } from "next/cache";
 import type { Draw } from "@/lib/draw-types";
 import { getSupabaseConfigError, getSupabaseServerClient } from "@/lib/supabase/server-client";
+import { AuthError, requireAuth } from "@/lib/auth-server";
 
 const PAGE_SIZE = 1000;
 
@@ -97,10 +98,6 @@ function normalizeFilterValue(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-function dbColumnForFilter(column: "province" | "category"): "program_name" | "category" {
-  return column === "province" ? "program_name" : "category";
-}
-
 function isFirstPageUnfilteredDraws(offset: string | undefined, filters?: SupabaseDrawsFilter): boolean {
   const off = offset === undefined || offset === "" ? 0 : parseInt(offset, 10);
   if (Number.isNaN(off) || off !== 0) return false;
@@ -185,6 +182,13 @@ export async function getSupabaseDraws(
   offset?: string,
   filters?: SupabaseDrawsFilter
 ): Promise<SupabaseDrawsResult> {
+  try {
+    await requireAuth();
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
+
   const table = drawsSource();
   if (!table) {
     return { error: "SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server." };
@@ -199,38 +203,6 @@ export async function getSupabaseDraws(
   }
 
   return fetchSupabaseDrawsUncached(offset, filters);
-}
-
-export async function getSupabaseUniqueFilterValues(
-  column: "province" | "category"
-): Promise<{ values?: string[]; error?: string }> {
-  const configError = getSupabaseConfigError();
-  if (configError) return { error: configError };
-
-  const supabase = getSupabaseServerClient();
-  if (!supabase) return { error: "Supabase client failed." };
-
-  const table = drawsSource();
-  if (!table) {
-    return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
-  }
-  const dbColumn = dbColumnForFilter(column);
-  const { data, error } = await supabase.from(table).select(dbColumn).limit(5000);
-
-  if (error) {
-    console.warn(
-      `[getSupabaseUniqueFilterValues] Failed for column "${dbColumn}" on "${table}":`,
-      error.message
-    );
-    return { values: [], error: `Could not load ${column} filter options.` };
-  }
-
-  const set = new Set<string>();
-  for (const row of data ?? []) {
-    const v = (row as Record<string, string | null>)[dbColumn];
-    if (v) set.add(v);
-  }
-  return { values: Array.from(set).sort() };
 }
 
 const DISTINCT_SCAN_PAGE = 1000;
@@ -316,6 +288,12 @@ async function fetchDistinctCategoriesUncached(): Promise<{ values?: string[]; e
 
 /** Distinct program_name values for filters (cached + RPC when installed). */
 export async function getSupabaseDistinctProgramNames(): Promise<{ values?: string[]; error?: string }> {
+  try {
+    await requireAuth();
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
   const table = drawsSource();
   if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
   return unstable_cache(
@@ -327,6 +305,12 @@ export async function getSupabaseDistinctProgramNames(): Promise<{ values?: stri
 
 /** Distinct category values for filters (cached + RPC when installed). */
 export async function getSupabaseDistinctCategories(): Promise<{ values?: string[]; error?: string }> {
+  try {
+    await requireAuth();
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
   const table = drawsSource();
   if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
   return unstable_cache(fetchDistinctCategoriesUncached, ["draw-distinct", table, "category"], {
@@ -334,29 +318,15 @@ export async function getSupabaseDistinctCategories(): Promise<{ values?: string
   })();
 }
 
-export async function getSupabaseFilterOptions(): Promise<{
-  provinceOptions?: string[];
-  categoryOptions?: string[];
-  error?: string;
-}> {
-  const [programRes, categoryRes] = await Promise.all([
-    getSupabaseDistinctProgramNames(),
-    getSupabaseDistinctCategories(),
-  ]);
-  const err = programRes.error || categoryRes.error;
-  if (err && !programRes.values?.length && !categoryRes.values?.length) {
-    return { provinceOptions: [], categoryOptions: [], error: err };
-  }
-  return {
-    provinceOptions: programRes.values ?? [],
-    categoryOptions: categoryRes.values ?? [],
-    error: err,
-  };
-}
-
 export async function getSupabaseDrawDetails(
   drawId: string
 ): Promise<{ details?: string; error?: string }> {
+  try {
+    await requireAuth();
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
   const configError = getSupabaseConfigError();
   if (configError) return { error: configError };
 

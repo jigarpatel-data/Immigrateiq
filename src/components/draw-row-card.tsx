@@ -26,13 +26,13 @@ export function DrawRowCard({ draw, selected, onSelect }: DrawRowCardProps) {
     <Card
       onClick={onSelect}
       className={cn(
-        "cursor-pointer border-2 border-border bg-card text-card-foreground shadow-lg transition-colors",
-        selected && "border-white"
+        "cursor-pointer border border-border bg-card text-card-foreground shadow-sm transition-colors hover:border-accent/50",
+        selected && "border-accent ring-1 ring-accent/40"
       )}
     >
       <div className="p-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
             <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden />
             {draw["Draw Date"]}
           </span>
@@ -68,14 +68,14 @@ export function DrawRowCard({ draw, selected, onSelect }: DrawRowCardProps) {
         <div className="mt-3 flex flex-row flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Min. Score:</span>
-            <span className="font-semibold text-foreground">
+            <span className="font-semibold tabular-nums text-foreground">
               {draw.Score || "N/A"}
             </span>
           </div>
           <Separator orientation="vertical" className="hidden h-4 sm:block" />
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Invitations:</span>
-            <span className="font-semibold text-foreground">
+            <span className="font-semibold tabular-nums text-foreground">
               {draw["Total Draw Invitations"] || "N/A"}
             </span>
             <TooltipProvider delayDuration={200}>
