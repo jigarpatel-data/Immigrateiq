@@ -4,6 +4,7 @@ import Link from "next/link";
 import { withAuth } from "@/hooks/use-auth";
 import { PremiumContent } from "@/components/premium-content";
 import { OwpsAiInterviewChat } from "@/components/owps-ai-interview-chat";
+import { CalculatorEstimateDisclaimer } from "@/components/calculator-estimate-disclaimer";
 import { Button } from "@/components/ui/button";
 
 function OwpsAiCalculatorPage() {
@@ -18,6 +19,7 @@ function OwpsAiCalculatorPage() {
             Premium conversational EOI calculator — same scoring factors as the classic form,
             with help when you get stuck. Starts by asking how you are applying.
           </p>
+          <CalculatorEstimateDisclaimer className="mt-2" />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">

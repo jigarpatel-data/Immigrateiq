@@ -48,6 +48,14 @@ import {
   subscribeBcSkillsImmigrationScore,
   type BcSkillsImmigrationScoreDocument,
 } from "@/lib/bc-skills-immigration-storage";
+import {
+  subscribeBcEntrepreneurBaseScore,
+  type BcEntrepreneurBaseScoreDocument,
+} from "@/lib/bc-entrepreneur-base-storage";
+import {
+  subscribeManitobaEoiScore,
+  type ManitobaEoiScoreDocument,
+} from "@/lib/manitoba-eoi-storage";
 import { subscribeDashboardPreferences, type DashboardCardPreferences } from "@/lib/dashboard-preferences";
 import { getSupabaseDraws } from "@/lib/supabase-draws";
 import { TRACKED_PROGRAMS } from "@/lib/program-tracker-data";
@@ -65,6 +73,21 @@ function formatFirestoreDate(ts: unknown): string {
     if (typeof s === "number") return new Date(s * 1000).toLocaleDateString();
   }
   return "—";
+}
+
+function formatChartDateLabel(rawDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawDate.trim());
+  if (!match) return rawDate;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const d = new Date(Date.UTC(year, month, day));
+  if (Number.isNaN(d.getTime())) return rawDate;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 type RecentDrawRow = {
@@ -124,12 +147,17 @@ export default function DashboardPage() {
   const [owpsScore, setOwpsScore] = useState<OntarioWorkforcePriorityScoreDocument | null>(null);
   const [owpsAiScore, setOwpsAiScore] = useState<OntarioWorkforcePriorityScoreDocument | null>(null);
   const [bcSiScore, setBcSiScore] = useState<BcSkillsImmigrationScoreDocument | null>(null);
+  const [bcEiBaseScore, setBcEiBaseScore] =
+    useState<BcEntrepreneurBaseScoreDocument | null>(null);
+  const [mbEoiScore, setMbEoiScore] = useState<ManitobaEoiScoreDocument | null>(null);
   const [dashboardPrefs, setDashboardPrefs] = useState<DashboardCardPreferences>({
     showCurrentCrs: true,
     showHypotheticalCrs: true,
     showOntarioWorkforcePriority: true,
     showOntarioWorkforcePriorityAi: true,
     showBcSkillsImmigration: true,
+    showBcEntrepreneurBase: true,
+    showManitobaEoi: true,
   });
   const [firestoreReady, setFirestoreReady] = useState(false);
   const [ontarioTableOpen, setOntarioTableOpen] = useState(true);
@@ -163,6 +191,8 @@ export default function DashboardPage() {
       setOwpsScore(stash.owpsScore);
       setOwpsAiScore(stash.owpsAiScore);
       setBcSiScore(stash.bcSiScore);
+      setBcEiBaseScore(stash.bcEiBaseScore);
+      setMbEoiScore(stash.mbEoiScore);
       setDashboardPrefs(stash.dashboardPrefs);
       setFirestoreReady(true);
     }
@@ -170,7 +200,9 @@ export default function DashboardPage() {
 
   const showOtherScoresSection =
     dashboardPrefs.showOntarioWorkforcePriority ||
-    dashboardPrefs.showBcSkillsImmigration;
+    dashboardPrefs.showBcSkillsImmigration ||
+    dashboardPrefs.showBcEntrepreneurBase ||
+    dashboardPrefs.showManitobaEoi;
 
   useEffect(() => {
     if (!user) return;
@@ -195,6 +227,8 @@ export default function DashboardPage() {
         subscribeOntarioWorkforcePriorityScore(user.uid, setOwpsScore),
         subscribeOntarioWorkforcePriorityAiScore(user.uid, setOwpsAiScore),
         subscribeBcSkillsImmigrationScore(user.uid, setBcSiScore),
+        subscribeBcEntrepreneurBaseScore(user.uid, setBcEiBaseScore),
+        subscribeManitobaEoiScore(user.uid, setMbEoiScore),
         subscribeDashboardPreferences(user.uid, setDashboardPrefs)
       );
     })();
@@ -216,6 +250,8 @@ export default function DashboardPage() {
       owpsScore,
       owpsAiScore,
       bcSiScore,
+      bcEiBaseScore,
+      mbEoiScore,
       dashboardPrefs,
     });
   }, [
@@ -227,6 +263,8 @@ export default function DashboardPage() {
     owpsScore,
     owpsAiScore,
     bcSiScore,
+    bcEiBaseScore,
+    mbEoiScore,
     dashboardPrefs,
   ]);
 
@@ -254,16 +292,34 @@ export default function DashboardPage() {
         const result = await getSupabaseDraws(undefined, { province: "Express Entry" });
         if (!active) return;
         const draws = result.draws ?? [];
-        const mapped: RecentDrawRow[] = draws.slice(0, 8).map((d) => ({
-          id: d.id,
-          date: d.fields["Draw Date"] ?? "—",
-          program: d.fields["Category"] || d.fields["Province"] || "Express Entry",
-          invitations: d.fields["Total Draw Invitations"] ?? "—",
-          score: d.fields["Score"] ?? "—",
-        }));
+        const seenDrawKeys = new Set<string>();
+        const uniqueDraws: typeof draws = [];
+        for (const d of draws) {
+          const date = d.fields["Draw Date"] ?? "—";
+          const category = d.fields["Category"] || d.fields["Province"] || "Express Entry";
+          const score = d.fields["Score"] ?? "—";
+          const invitations = d.fields["Total Draw Invitations"] ?? "—";
+          const key = d.id?.trim() || `${date}|${category}|${score}|${invitations}`;
+          if (seenDrawKeys.has(key)) continue;
+          seenDrawKeys.add(key);
+          uniqueDraws.push(d);
+        }
+        const mapped: RecentDrawRow[] = uniqueDraws.slice(0, 8).map((d) => {
+          const date = d.fields["Draw Date"] ?? "—";
+          const program = d.fields["Category"] || d.fields["Province"] || "Express Entry";
+          const invitations = d.fields["Total Draw Invitations"] ?? "—";
+          const score = d.fields["Score"] ?? "—";
+          return {
+            id: d.id?.trim() || `${date}|${program}|${score}|${invitations}`,
+            date,
+            program,
+            invitations,
+            score,
+          };
+        });
         setRecentDraws(mapped);
 
-        const first = draws[0];
+        const first = uniqueDraws[0];
         if (first) {
           const draw: DashboardLatestDraw = {
             score: first.fields["Score"] ?? "—",
@@ -296,7 +352,7 @@ export default function DashboardPage() {
       .slice(0, 6)
       .map((d) => {
         const n = Number(String(d.score).replace(/,/g, ""));
-        const label = d.date.length >= 7 ? d.date.slice(0, 7) : d.date;
+        const label = formatChartDateLabel(d.date);
         return {
           month: label,
           score: Number.isFinite(n) ? n : 0,
@@ -308,7 +364,11 @@ export default function DashboardPage() {
 
   const eligibilityData = (() => {
     const ee = crsScore ? 1 : 0;
-    const pnp = (owpsScore ? 1 : 0) + (bcSiScore ? 1 : 0);
+    const pnp =
+      (owpsScore ? 1 : 0) +
+      (bcSiScore ? 1 : 0) +
+      (bcEiBaseScore ? 1 : 0) +
+      (mbEoiScore ? 1 : 0);
     if (!ee && !pnp) {
       return [{ program: "Other", value: 1, fill: "hsl(var(--chart-3))" }];
     }
@@ -837,6 +897,140 @@ export default function DashboardPage() {
                           <Link href="/bc-skills-immigration-calculator?from=dashboard">
                             <Button variant="link" className="h-auto p-0 text-sm">
                               {bcSiScore ? (
+                                "Recalculate"
+                              ) : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate Score
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {dashboardPrefs.showBcEntrepreneurBase && (
+                      <TableRow>
+                        <TableCell className="font-medium">
+                          BC Entrepreneur – Base
+                        </TableCell>
+                        <TableCell>
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-16" />
+                          ) : bcEiBaseScore ? (
+                            <span>
+                              {bcEiBaseScore.result.totalScore}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / {bcEiBaseScore.result.maxScore}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-20" />
+                          ) : (
+                            formatFirestoreDate(bcEiBaseScore?.updatedAt)
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/bc-entrepreneur-base-calculator?from=dashboard">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {bcEiBaseScore ? (
+                                "Recalculate"
+                              ) : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate Score
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {dashboardPrefs.showManitobaEoi && (
+                      <TableRow>
+                        <TableCell className="font-medium">
+                          Manitoba PNP Calculator
+                        </TableCell>
+                        <TableCell>
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-16" />
+                          ) : mbEoiScore ? (
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>
+                                {mbEoiScore.result.totalScore}
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  / {mbEoiScore.result.maxScore}
+                                </span>
+                              </span>
+                              {mbEoiScore.result.pathway ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] font-medium uppercase"
+                                >
+                                  {mbEoiScore.result.pathway}
+                                </Badge>
+                              ) : null}
+                              {mbEoiScore.result.pathway === "swo" &&
+                              mbEoiScore.result.swoEligibility ? (
+                                <Badge
+                                  variant={
+                                    mbEoiScore.result.swoEligibility.isEligible
+                                      ? "secondary"
+                                      : "destructive"
+                                  }
+                                  className="text-[11px] font-medium tabular-nums"
+                                >
+                                  SWO {mbEoiScore.result.swoEligibility.totalScore}/100 ·{" "}
+                                  {mbEoiScore.result.swoEligibility.isEligible
+                                    ? "Eligible"
+                                    : "Ineligible"}
+                                </Badge>
+                              ) : mbEoiScore.result.isPoolEligible === false ? (
+                                <Badge
+                                  variant="destructive"
+                                  className="text-[11px] font-medium"
+                                >
+                                  Not Eligible
+                                </Badge>
+                              ) : !mbEoiScore.result.hasManitobaConnection ? (
+                                <Badge
+                                  variant="destructive"
+                                  className="text-[11px] font-medium"
+                                >
+                                  Connection Required
+                                </Badge>
+                              ) : null}
+                              {mbEoiScore.result.breakdown.riskTotal < 0 ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] font-medium text-destructive border-destructive/40 tabular-nums"
+                                >
+                                  {mbEoiScore.result.breakdown.riskTotal} risk
+                                </Badge>
+                              ) : null}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-20" />
+                          ) : (
+                            formatFirestoreDate(mbEoiScore?.updatedAt)
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/manitoba-eoi-calculator?from=dashboard">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {mbEoiScore ? (
                                 "Recalculate"
                               ) : (
                                 <>

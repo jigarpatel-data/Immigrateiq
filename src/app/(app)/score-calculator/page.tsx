@@ -33,6 +33,18 @@ const calculators = [
       "Calculate your BC PNP Skills Immigration registration score (up to 200 points) across human capital and economic factors.",
     href: "/bc-skills-immigration-calculator",
   },
+  {
+    title: "BC Entrepreneur – Base",
+    description:
+      "Calculate your BC PNP Entrepreneur Immigration – Base stream registration score (up to 200 points) across self-declared and business concept factors.",
+    href: "/bc-entrepreneur-base-calculator",
+  },
+  {
+    title: "Manitoba PNP Calculator",
+    description:
+      "Choose Skilled Worker in Manitoba or Skilled Worker Overseas, check your entry eligibility, and calculate your 1,000-point MPNP EOI ranking score.",
+    href: "/manitoba-eoi-calculator",
+  },
   // Note: /ontario-workforce-priority-ai-calculator is kept intact but intentionally hidden from the hub.
 ];
 

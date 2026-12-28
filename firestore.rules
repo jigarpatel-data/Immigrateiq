@@ -59,6 +59,15 @@ service cloud.firestore {
       match /bcSkillsImmigrationScore/{docId} {
         allow read, write: if isOwner(uid);
       }
+      match /bcEntrepreneurBaseScore/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /manitobaSwoScore/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /manitobaEoiScore/{docId} {
+        allow read, write: if isOwner(uid);
+      }
       match /ontarioIndemandScore/{docId} {
         allow read, write: if isOwner(uid);
       }

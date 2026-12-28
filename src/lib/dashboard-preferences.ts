@@ -15,6 +15,8 @@ export type DashboardCardPreferences = {
   showOntarioWorkforcePriority: boolean;
   showOntarioWorkforcePriorityAi: boolean;
   showBcSkillsImmigration: boolean;
+  showBcEntrepreneurBase: boolean;
+  showManitobaEoi: boolean;
 };
 
 const DEFAULT_PREFERENCES: DashboardCardPreferences = {
@@ -23,6 +25,8 @@ const DEFAULT_PREFERENCES: DashboardCardPreferences = {
   showOntarioWorkforcePriority: true,
   showOntarioWorkforcePriorityAi: true,
   showBcSkillsImmigration: true,
+  showBcEntrepreneurBase: true,
+  showManitobaEoi: true,
 };
 
 const DOC_ID = "cards";
@@ -68,6 +72,8 @@ export function subscribeDashboardPreferences(
         showOntarioWorkforcePriority: data?.showOntarioWorkforcePriority ?? true,
         showOntarioWorkforcePriorityAi: data?.showOntarioWorkforcePriorityAi ?? true,
         showBcSkillsImmigration: data?.showBcSkillsImmigration ?? true,
+        showBcEntrepreneurBase: data?.showBcEntrepreneurBase ?? true,
+        showManitobaEoi: data?.showManitobaEoi ?? true,
       });
     },
     (err) => {

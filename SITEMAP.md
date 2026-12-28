@@ -16,7 +16,7 @@
 | `/program-tracker` | `src/app/(app)/program-tracker/page.tsx` | Static PR program guide |
 | `/program-finder` | `src/app/(app)/program-finder/page.tsx` | Occupation / browse eligibility |
 | `/score-calculator` | Hub for calculators (some coming soon) |
-| `/crs-calculator`, `/ontario-*-calculator`, `/bc-skills-immigration-calculator` | CRS, Ontario EOI, and BC PNP Skills Immigration calculators |
+| `/crs-calculator`, `/ontario-*-calculator`, `/bc-skills-immigration-calculator`, `/bc-entrepreneur-base-calculator`, `/manitoba-eoi-calculator` | CRS, Ontario EOI, BC PNP Skills Immigration, BC PNP Entrepreneur Immigration – Base, and unified Manitoba Skilled Worker & EOI Ranking calculators |
 | `/chatbot` | AI Chat + NOC Finder (premium) |
 | `/faq`, `/profile` | FAQ, profile/billing |
 

@@ -5,6 +5,7 @@ import { useState, useEffect, createContext, useContext, ReactNode } from "react
 import type { User } from "firebase/auth";
 import { usePathname, useRouter } from "next/navigation";
 import { initAuthListener } from "@/lib/auth";
+import { clearSessionCookie } from "@/lib/session";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -45,6 +46,10 @@ const protectedPaths = [
     "/crs-ai-calculator",
     "/ontario-workforce-priority-calculator",
     "/ontario-workforce-priority-ai-calculator",
+    "/bc-skills-immigration-calculator",
+    "/bc-entrepreneur-base-calculator",
+    "/manitoba-swo-calculator",
+    "/manitoba-eoi-calculator",
     "/chatbot",
     "/faq",
     "/profile",
@@ -57,6 +62,8 @@ function isAuthPath(pathname: string): boolean {
 function isEmailLinkAuthPath(pathname: string): boolean {
   return pathname.startsWith("/auth/email-link");
 }
+
+const AUTH_HINT_GRACE_MS = 2500;
 
 /** Reads the non-httpOnly hint set alongside the real httpOnly session cookie. */
 function hasAuthSessionHint(): boolean {
@@ -77,19 +84,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [authHintTimedOut, setAuthHintTimedOut] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
     const unsubscribe = initAuthListener((authUser) => {
       setUser(authUser);
-      if (!authUser) {
+      if (authUser) {
+        setAuthHintTimedOut(false);
+      } else {
         setSubscription(null);
       }
       setLoading(false);
     });
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (loading || user || !hasAuthSessionHint()) return;
+    const timer = window.setTimeout(() => {
+      document.cookie = "__auth_hint=; path=/; max-age=0";
+      void clearSessionCookie().catch(() => {});
+      setAuthHintTimedOut(true);
+    }, AUTH_HINT_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [loading, user]);
 
   /** Firestore only shows `customers` after a document exists; mirror Auth user for Stripe + app data. */
   useEffect(() => {
@@ -148,7 +168,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
 
-    if (!user && pathIsProtected && !hasAuthSessionHint()) {
+    if (!user && pathIsProtected && !(hasAuthSessionHint() && !authHintTimedOut)) {
       router.replace("/signin/auth");
     }
     
@@ -167,11 +187,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       router.replace("/dashboard");
     }
 
-  }, [user, loading, router, pathname]);
+  }, [user, loading, authHintTimedOut, router, pathname]);
 
   const pathIsProtected = protectedPaths.some((path) => pathname.startsWith(path));
   const onAuthPage = isAuthPath(pathname);
-  const awaitingFirebase = hasAuthSessionHint() && !user && !onAuthPage;
+  const waitingForAuthHint = hasAuthSessionHint() && !authHintTimedOut;
+  const awaitingFirebase = pathIsProtected && !user && waitingForAuthHint;
 
   if (loading || awaitingFirebase) {
     return <AuthLoadingScreen />;

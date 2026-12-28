@@ -32,9 +32,12 @@ import type {
 } from "@/lib/owps-interview-schema";
 import {
   clbLevelLabel,
+  OWPS_MAX_SCORE_JOB_OFFER,
+  OWPS_MAX_SCORE_PHYSICIAN,
   type OntarioWorkforcePriorityOutput,
 } from "@/lib/ontario-workforce-priority";
 import { OwpsNocPicker } from "@/components/owps-noc-picker";
+import { CalculatorEstimateDisclaimer } from "@/components/calculator-estimate-disclaimer";
 import type { OwpsNocLookupMatch } from "@/lib/owps-noc-lookup";
 import { setDashboardCardVisible } from "@/lib/dashboard-preferences";
 import { useAuth } from "@/hooks/use-auth";
@@ -178,6 +181,9 @@ function ScoreSummary({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const b = result.breakdown;
+  const displayMaxScore = isPhysician
+    ? OWPS_MAX_SCORE_PHYSICIAN
+    : OWPS_MAX_SCORE_JOB_OFFER;
 
   const onSaveToDashboard = async () => {
     setSaving(true);
@@ -212,12 +218,15 @@ function ScoreSummary({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-3xl font-bold">
-          {result.totalScore}
-          <span className="ml-2 text-base font-normal text-muted-foreground">
-            / {result.maxScore}
-          </span>
-        </p>
+        <div>
+          <p className="text-3xl font-bold">
+            {result.totalScore}
+            <span className="ml-2 text-base font-normal text-muted-foreground">
+              / {displayMaxScore}
+            </span>
+          </p>
+          <CalculatorEstimateDisclaimer className="mt-1.5" />
+        </div>
 
         <div className="space-y-2" translate="no">
           <h4 className="font-medium text-sm">Factor breakdown</h4>

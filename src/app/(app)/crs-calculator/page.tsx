@@ -46,6 +46,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { CrsScoreAssistantChat } from "@/components/crs-score-assistant-chat";
+import { CalculatorEstimateDisclaimer } from "@/components/calculator-estimate-disclaimer";
 import { OwpsNocPicker } from "@/components/owps-noc-picker";
 import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
 import type { OwpsNocLookupMatch } from "@/lib/owps-noc-lookup";
@@ -2676,10 +2677,11 @@ export default function CrsCalculatorPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
-      <div className="space-y-1">
+      <div className="space-y-2">
         <p className="text-muted-foreground text-base leading-relaxed">
           Calculate your Comprehensive Ranking System score for Express Entry.
         </p>
+        <CalculatorEstimateDisclaimer />
       </div>
 
       {editingSavedProfile && !profileLoading && (

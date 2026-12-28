@@ -341,6 +341,7 @@ export async function getSupabaseDrawDetails(
     .from(table)
     .select("details")
     .eq("draw_id", drawId)
+    .limit(1)
     .maybeSingle();
 
   if (error) {

@@ -38,13 +38,13 @@ export const BC_WORK_EXPERIENCE_OPTIONS: {
   label: string;
   points: number;
 }[] = [
-  { value: "5_plus", label: "5 or more years", points: 20 },
-  { value: "4_to_5", label: "At least 4 but less than 5 years", points: 16 },
-  { value: "3_to_4", label: "At least 3 but less than 4 years", points: 12 },
-  { value: "2_to_3", label: "At least 2 but less than 3 years", points: 8 },
-  { value: "1_to_2", label: "At least 1 but less than 2 years", points: 4 },
-  { value: "less_than_1", label: "Less than 1 year", points: 1 },
   { value: "none", label: "No experience", points: 0 },
+  { value: "less_than_1", label: "Less than 1 year", points: 1 },
+  { value: "1_to_2", label: "1 year (less than 2)", points: 4 },
+  { value: "2_to_3", label: "2 years (less than 3)", points: 8 },
+  { value: "3_to_4", label: "3 years (less than 4)", points: 12 },
+  { value: "4_to_5", label: "4 years (less than 5)", points: 16 },
+  { value: "5_plus", label: "5 years or more", points: 20 },
 ];
 
 const WORK_EXPERIENCE_POINTS: Record<BcWorkExperienceLevel, number> = {
@@ -89,7 +89,7 @@ export const BC_EDUCATION_OPTIONS: {
   label: string;
   points: number;
 }[] = [
-  { value: "doctoral", label: "Doctoral Degree", points: 27 },
+  { value: "doctoral", label: "Doctoral Degree (PhD)", points: 27 },
   { value: "masters", label: "Master's Degree", points: 22 },
   {
     value: "post_graduate_cert_diploma",
@@ -100,12 +100,12 @@ export const BC_EDUCATION_OPTIONS: {
   { value: "associate", label: "Associate Degree", points: 5 },
   {
     value: "post_secondary_diploma_cert",
-    label: "Post-secondary Diploma/Certificate (Trades or Non-Trades)",
+    label: "College / Trade Diploma or Certificate",
     points: 5,
   },
   {
     value: "secondary_or_less",
-    label: "Secondary School (High School) or Less",
+    label: "High School or Less",
     points: 0,
   },
 ];

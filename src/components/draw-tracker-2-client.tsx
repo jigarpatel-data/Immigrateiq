@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { marked } from 'marked';
 import {
   drawPanelDetailsShowLoader,
@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import Link from 'next/link';
 import type { Draw } from '@/lib/draw-types';
+import { groupDrawsById, type GroupedDraw } from '@/lib/draw-grouping';
 import { getSupabaseDraws, getSupabaseDrawDetails } from '@/lib/supabase-draws';
 import {
   Sheet,
@@ -98,7 +99,7 @@ function uiFiltersFromApplied(
 }
 
 function getDrawRowKey(draw: Draw, globalIndex: number): string {
-  return `${draw.id}::${draw["Draw Date"]}::${draw["NOC/Other"]}::${globalIndex}`;
+  return `${draw.id}::${globalIndex}`;
 }
 
 function getVisiblePageNumbers(
@@ -335,7 +336,7 @@ export function DrawTracker2Client({
   const [appliedNocOccupation, setAppliedNocOccupation] = useState("");
   const [programCategoryPanelOpen, setProgramCategoryPanelOpen] = useState(false);
 
-  const [selectedDraw, setSelectedDraw] = useState<Draw | null>(null);
+  const [selectedDraw, setSelectedDraw] = useState<GroupedDraw | null>(null);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, string>>({});
   const [loadingDetails, setLoadingDetails] = useState(false);
@@ -512,12 +513,13 @@ export function DrawTracker2Client({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const totalLoaded = allDraws.length;
+  const groupedDraws = useMemo(() => groupDrawsById(allDraws), [allDraws]);
+  const totalLoaded = groupedDraws.length;
   const totalPages = Math.max(1, Math.ceil(totalLoaded / pageSize));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * pageSize;
   const endIndex = Math.min(startIndex + pageSize, totalLoaded);
-  const paginatedDraws = allDraws.slice(startIndex, endIndex);
+  const paginatedDraws = groupedDraws.slice(startIndex, endIndex);
 
   const scrollToResultsTop = useCallback(() => {
     resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -722,7 +724,7 @@ export function DrawTracker2Client({
     panelFilterCount + (appliedNocOccupation.trim().length > 0 ? 1 : 0);
 
   const handleDrawClick = useCallback(
-    async (draw: Draw, rowKey: string) => {
+    async (draw: GroupedDraw, rowKey: string) => {
       setSelectedDraw(draw);
       setSelectedRowKey(rowKey);
 
@@ -1052,7 +1054,7 @@ export function DrawTracker2Client({
               <p className="mt-1 text-sm opacity-90">{error}</p>
             </CardContent>
           </Card>
-        ) : allDraws.length === 0 ? (
+        ) : groupedDraws.length === 0 ? (
           <Card className="border shadow-sm">
             <CardContent className="py-16 text-center text-muted-foreground">
               <Filter className="mx-auto mb-3 h-10 w-10 opacity-70" />
@@ -1287,10 +1289,21 @@ export function DrawTracker2Client({
                 <div className="rounded-md bg-muted/40 px-3 py-2 text-xs">
                   <p className="font-medium text-foreground">
                     NOC / Occupations / TEER
+                    {selectedDraw.matchedNocs.length > 1
+                      ? ` (${selectedDraw.matchedNocs.length})`
+                      : ""}
                   </p>
-                  <p className="mt-1 leading-relaxed text-muted-foreground">
-                    {selectedDraw["NOC/Other"] || "Not specified"}
-                  </p>
+                  {selectedDraw.matchedNocs.length > 1 ? (
+                    <ul className="mt-1.5 max-h-40 list-disc space-y-1 overflow-y-auto pl-4 leading-relaxed text-muted-foreground">
+                      {selectedDraw.matchedNocs.map((noc) => (
+                        <li key={noc}>{noc}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 leading-relaxed text-muted-foreground">
+                      {selectedDraw["NOC/Other"] || "Not specified"}
+                    </p>
+                  )}
                 </div>
 
                 <Button variant="outline" size="sm" className="w-fit" asChild>

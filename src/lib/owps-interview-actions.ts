@@ -55,6 +55,42 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): T {
   return out;
 }
 
+async function reconcileCompletedSession(
+  uid: string,
+  session: OwpsInterviewSession
+): Promise<OwpsInterviewSession> {
+  if (session.status !== "completed") return session;
+  const input = toOwpsInput(session.collectedAnswers);
+  if (!input) return session;
+  const freshResult = calculateOntarioWorkforcePriority(input);
+  const stale =
+    !session.result ||
+    session.result.maxScore !== freshResult.maxScore ||
+    session.result.totalScore !== freshResult.totalScore ||
+    JSON.stringify(session.result.breakdown) !== JSON.stringify(freshResult.breakdown);
+  if (!stale) return session;
+
+  const updatedMessages = session.messages.map((msg) =>
+    msg.role === "assistant"
+      ? {
+          ...msg,
+          content: msg.content.replace(
+            /Your estimated Ontario Workforce Priority EOI score is \*\*\d+\*\* \/ \d+\./,
+            `Your estimated Ontario Workforce Priority EOI score is **${freshResult.totalScore}** / ${freshResult.maxScore}.`
+          ),
+        }
+      : msg
+  );
+
+  const updated: OwpsInterviewSession = {
+    ...session,
+    messages: updatedMessages,
+    result: freshResult,
+  };
+  await saveSession(uid, updated);
+  return updated;
+}
+
 async function loadSession(uid: string): Promise<OwpsInterviewSession> {
   const snap = await sessionRef(uid).get();
   if (!snap.exists) {
@@ -68,13 +104,14 @@ async function loadSession(uid: string): Promise<OwpsInterviewSession> {
   }
   const data = snap.data() as OwpsInterviewSession;
   const collectedAnswers = normalizeOwpsCollected(data.collectedAnswers ?? {});
-  return {
+  const loaded: OwpsInterviewSession = {
     messages: Array.isArray(data.messages) ? data.messages : [],
     collectedAnswers,
     currentQuestionId: data.currentQuestionId ?? getCurrentQuestionId(collectedAnswers),
     status: data.status === "completed" ? "completed" : "in_progress",
     result: data.result ?? null,
   };
+  return reconcileCompletedSession(uid, loaded);
 }
 
 async function saveSession(uid: string, session: OwpsInterviewSession): Promise<void> {
@@ -484,7 +521,7 @@ export async function saveOwpsAiInterviewToDashboard(): Promise<{
     if (!input) {
       return { success: false, error: "Interview answers are incomplete." };
     }
-    const result = session.result ?? calculateOntarioWorkforcePriority(input);
+    const result = calculateOntarioWorkforcePriority(input);
     await saveOwpsAiScoreAdmin(user.uid, input, result);
     return { success: true, totalScore: result.totalScore };
   } catch (e) {

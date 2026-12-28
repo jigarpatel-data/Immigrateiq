@@ -153,7 +153,10 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
       pathname.startsWith("/crs-ai-calculator") ||
       pathname.startsWith("/ontario-workforce-priority-calculator") ||
       pathname.startsWith("/ontario-workforce-priority-ai-calculator") ||
-      pathname.startsWith("/bc-skills-immigration-calculator");
+      pathname.startsWith("/bc-skills-immigration-calculator") ||
+      pathname.startsWith("/bc-entrepreneur-base-calculator") ||
+      pathname.startsWith("/manitoba-swo-calculator") ||
+      pathname.startsWith("/manitoba-eoi-calculator");
     const pageTitle = currentPage
       ? currentPage.label
       : pathname.startsWith("/crs-ai-calculator")
@@ -166,7 +169,12 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
               ? "Ontario Workforce Priority"
               : pathname.startsWith("/bc-skills-immigration-calculator")
                 ? "BC Skills Immigration"
-                : "";
+                : pathname.startsWith("/bc-entrepreneur-base-calculator")
+                  ? "BC Entrepreneur – Base"
+                  : pathname.startsWith("/manitoba-eoi-calculator") ||
+                      pathname.startsWith("/manitoba-swo-calculator")
+                    ? "Manitoba PNP Calculator"
+                    : "";
     const HeaderIcon = isCalculatorRoute ? Calculator : (currentPage?.icon ?? null);
     const calculatorBackHref = searchParams.get("from") === "dashboard" ? "/dashboard" : "/score-calculator";
     const calculatorBackLabel = calculatorBackHref === "/dashboard" ? "Back to Dashboard" : "Back to Score Calculator";

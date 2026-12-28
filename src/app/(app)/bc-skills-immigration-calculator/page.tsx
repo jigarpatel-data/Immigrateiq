@@ -79,6 +79,7 @@ import {
   applyBcTestScoresToClbAbilities,
   type BcLanguageEntryValue,
 } from "@/components/bc-language-score-fields";
+import { CalculatorEstimateDisclaimer } from "@/components/calculator-estimate-disclaimer";
 import { useAuth } from "@/hooks/use-auth";
 import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
 import { useToast } from "@/hooks/use-toast";
@@ -352,7 +353,7 @@ function YesNoRow({
 
 const EDUCATION_LOCATION_CHOICES: { value: BcEducationLocation; label: string }[] = [
   { value: "bc", label: "In B.C. (+8)" },
-  { value: "canada_outside_bc", label: "In Canada, outside B.C. (+6)" },
+  { value: "canada_outside_bc", label: "In Canada (outside B.C.) (+6)" },
   { value: "outside_canada", label: "Outside Canada (0)" },
 ];
 
@@ -383,7 +384,7 @@ const AREA_CHOICES: {
     value: "area_3",
     title: "Area 3",
     points: "+15 pts",
-    subtitle: "Rest of B.C.",
+    subtitle: "All other areas of B.C.",
   },
 ];
 
@@ -779,11 +780,14 @@ export default function BcSkillsImmigrationCalculatorPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="space-y-4">
-        <p className="max-w-3xl text-muted-foreground text-base leading-relaxed">
-          Estimate your BC PNP Skills Immigration registration score (max{" "}
-          <strong className="text-foreground">200 points</strong>). Scoring factors are
-          separate from stream eligibility.
-        </p>
+        <div className="space-y-2">
+          <p className="max-w-3xl text-muted-foreground text-base leading-relaxed">
+            Estimate your BC PNP Skills Immigration registration score (max{" "}
+            <strong className="text-foreground">200 points</strong>). Scoring factors are
+            separate from stream eligibility.
+          </p>
+          <CalculatorEstimateDisclaimer />
+        </div>
 
         <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm flex items-start gap-3">
           <Info className="h-4 w-4 text-accent shrink-0 mt-0.5" aria-hidden />
@@ -865,7 +869,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
           </CardHeader>
           <CardContent className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
             <FieldSelect<BcWorkExperienceLevel>
-              label="Years of directly related work experience"
+              label="How many years of experience do you have in the same job offer occupation (NOC)?"
               value={input.workExperience}
               options={BC_WORK_EXPERIENCE_OPTIONS.map((o) => ({
                 value: o.value,
@@ -873,13 +877,13 @@ export default function BcSkillsImmigrationCalculatorPage() {
               }))}
               onChange={(v) => updateInput({ workExperience: v })}
               tooltip={WORK_EXPERIENCE_TOOLTIP}
-              hint="Paid work within the last 10 years (part-time counts at 50%)."
+              hint="Paid work in the last 10 years (part-time counts at 50%). Related equal/higher TEER may also count."
             />
 
             <div className="space-y-3">
               <YesNoRow
                 id="bc-canada-exp"
-                label="Do you have 1+ year of directly related experience in Canada?"
+                label="Do you have at least 1 year of this experience in Canada?"
                 pointsBadge="+10 pts"
                 checked={input.hasOneYearCanadaExperience}
                 disabled={!canClaimCanadaExp}
@@ -888,20 +892,20 @@ export default function BcSkillsImmigrationCalculatorPage() {
                 }
                 description={
                   canClaimCanadaExp
-                    ? "Legally authorized paid work in Canada (12+ mos FT or 24+ mos PT)."
-                    : "Requires at least 1 year of directly related experience above."
+                    ? "Paid, legally authorized work in Canada (12+ months full-time or 24+ months part-time)."
+                    : "Select at least 1 year of total experience above to unlock."
                 }
               />
 
               <YesNoRow
                 id="bc-current-bc"
-                label="Are you currently working full-time in B.C. for your supporting employer?"
+                label="Are you currently working full-time in B.C. in this job?"
                 pointsBadge="+10 pts"
                 checked={input.currentlyWorkingFullTimeInBc}
                 onCheckedChange={(checked) =>
                   updateInput({ currentlyWorkingFullTimeInBc: checked })
                 }
-                description="30+ paid hrs/week in the same NOC with your supporting B.C. employer."
+                description="30+ paid hrs/week in the same occupation (NOC) for the B.C. employer offering the job."
               />
             </div>
           </CardContent>
@@ -920,7 +924,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
           </CardHeader>
           <CardContent className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
             <FieldSelect<BcEducationLevel>
-              label="Highest completed level of education"
+              label="What is your highest completed level of education?"
               value={input.educationLevel}
               options={BC_EDUCATION_OPTIONS.map((o) => ({
                 value: o.value,
@@ -928,7 +932,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
               }))}
               onChange={(v) => updateInput({ educationLevel: v })}
               tooltip={EDUCATION_TOOLTIP}
-              hint="Completed credentials over 6 months (excludes Canadian distance education)."
+              hint="Must be completed and over 6 months (excludes Canadian online/distance programs)."
             />
 
             {showEducationLocation && (
@@ -937,7 +941,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                   id="bc-education-location"
                   className="text-base font-semibold text-primary block leading-relaxed"
                 >
-                  Where did you complete this highest credential?
+                  Where did you complete this highest degree/diploma?
                 </Label>
                 <div
                   role="group"
@@ -961,21 +965,21 @@ export default function BcSkillsImmigrationCalculatorPage() {
                   })}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Applies only to your highest completed credential (excludes ESL and
-                  distance learning).
+                  Only your highest credential counts (excludes ESL and online/distance
+                  programs).
                 </p>
               </div>
             )}
 
             <YesNoRow
               id="bc-prof-designation"
-              label="Do you hold an eligible B.C. professional designation?"
+              label="Do you have an eligible B.C. trade or professional license?"
               pointsBadge="+5 pts"
               checked={input.hasEligibleProfessionalDesignation}
               onCheckedChange={(checked) =>
                 updateInput({ hasEligibleProfessionalDesignation: checked })
               }
-              description="Job offer in an eligible trade or listed B.C. regulated occupation with valid certification."
+              description="For eligible trades or listed B.C. regulated jobs (see list below)."
             />
 
             <Collapsible open={designationsOpen} onOpenChange={setDesignationsOpen}>
@@ -1046,7 +1050,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
 
             <YesNoRow
               id="bc-bilingual"
-              label="Are you proficient in both English and French?"
+              label="Do you have valid test results in both English and French?"
               pointsBadge="+10 pts"
               checked={input.hasBothEnglishAndFrenchClb4}
               disabled={!canClaimBilingual}
@@ -1055,8 +1059,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
               }
               description={
                 canClaimBilingual
-                  ? "Valid English and French test results (within 2 years) at CLB 4+ in all four skills."
-                  : "Requires valid primary language results at CLB 4+ in all four skills."
+                  ? "CLB 4 or higher in all four skills on both tests (taken within the last 2 years)."
+                  : "Requires a valid language test at CLB 4+ in all four skills above."
               }
             />
           </CardContent>
@@ -1092,7 +1096,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                   id="bc-wage-mode"
                   className="text-base font-semibold text-primary leading-relaxed"
                 >
-                  How is your wage stated in your job offer?
+                  How is your job offer pay listed?
                 </Label>
                 <TooltipProvider>
                   <Tooltip>
@@ -1137,7 +1141,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
             {input.wageMode === "hourly" ? (
               <div className="space-y-2">
                 <Label htmlFor="bc-hourly-wage" className="text-sm font-medium">
-                  Hourly wage (CAD)
+                  Offered hourly wage (CAD)
                 </Label>
                 <Input
                   id="bc-hourly-wage"
@@ -1157,7 +1161,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
               <div className="space-y-4">
                 <YesNoRow
                   id="bc-teacher-wage"
-                  label="Are you a full-time elementary or secondary school teacher in B.C.?"
+                  label="Is your job offer for a full-time K–12 school teacher in B.C.?"
                   pointsBadge="Special rule"
                   checked={input.isElementaryOrSecondaryTeacher}
                   onCheckedChange={(checked) =>
@@ -1166,13 +1170,13 @@ export default function BcSkillsImmigrationCalculatorPage() {
                       hoursPerWeek: checked ? 30 : input.hoursPerWeek || 40,
                     })
                   }
-                  description="Calculates hourly wage as annual salary ÷ 52 ÷ 30 hours."
+                  description="BC PNP calculates teachers' hourly rate as annual salary ÷ 52 ÷ 30 hours."
                 />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="bc-annual-wage" className="text-sm font-medium">
-                      Gross annual salary (CAD)
+                      Annual gross salary (CAD)
                     </Label>
                     <Input
                       id="bc-annual-wage"
@@ -1254,7 +1258,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                   id="bc-area-of-employment"
                   className="text-base font-semibold text-primary leading-relaxed"
                 >
-                  Area of employment within B.C.
+                  Where in B.C. will you work?
                 </Label>
                 <TooltipProvider>
                   <Tooltip>
@@ -1315,7 +1319,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
             {isArea2Or3 ? (
               <YesNoRow
                 id="bc-regional-bonus"
-                label="Do you have regional B.C. work experience or alumni credentials?"
+                label="Have you worked or studied in B.C. outside Metro Vancouver?"
                 pointsBadge="+10 pts"
                 tooltip={REGIONAL_BONUS_TOOLTIP}
                 checked={input.regionalBonus !== "" && input.regionalBonus !== "none"}
@@ -1324,13 +1328,12 @@ export default function BcSkillsImmigrationCalculatorPage() {
                     regionalBonus: checked ? "regional_experience" : "none",
                   })
                 }
-                description="1+ yr FT work in Area 2/3 (last 5 yrs) OR graduated from a public B.C. school outside MVRD (last 3 yrs). Max +10 pts even if both."
+                description="1+ yr full-time work outside MVRD (last 5 yrs) OR graduated from a public B.C. school outside MVRD (last 3 yrs). Max +10 pts."
               />
             ) : input.areaOfEmployment === "area_1" ? (
               <p className="text-sm text-muted-foreground rounded-lg border border-border/70 bg-muted/30 px-4 py-3">
-                Job offers in <strong className="text-foreground">Area 1 (MVRD)</strong>{" "}
-                are not eligible for additional Regional Experience or Regional Alumni
-                points.
+                Jobs in <strong className="text-foreground">Metro Vancouver (Area 1)</strong>{" "}
+                don&apos;t qualify for the +10 regional work/study bonus.
               </p>
             ) : null}
           </CardContent>
@@ -1379,6 +1382,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                 <p className="text-sm text-muted-foreground mt-1">
                   / {result.maxScore} points
                 </p>
+                <CalculatorEstimateDisclaimer className="justify-center mt-2" />
               </div>
               <div className="flex flex-wrap justify-center gap-2">
                 <Badge variant="outline" className="tabular-nums">

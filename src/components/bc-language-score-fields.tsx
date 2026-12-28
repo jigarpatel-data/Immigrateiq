@@ -120,8 +120,8 @@ export function applyBcTestScoresToClbAbilities(
 
 const ENTRY_MODE_CHOICES: { value: BcLanguageEntryMode; label: string }[] = [
   { value: "clb", label: "CLB / NCLC levels" },
-  { value: "test_scores", label: "Language test scores" },
-  { value: "no_test", label: "No valid test (0 pts)" },
+  { value: "test_scores", label: "Test scores (IELTS, CELPIP, etc.)" },
+  { value: "no_test", label: "No language test (0 pts)" },
 ];
 
 export function BcLanguageScoreFields({ value, onChange }: Props) {
@@ -163,7 +163,7 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
           id="bc-language-entry-mode"
           className="text-base font-semibold text-primary block leading-relaxed"
         >
-          How do you want to enter language ability?
+          How would you like to enter your language score?
         </Label>
         <div
           role="group"
@@ -215,17 +215,14 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
 
       {value.mode === "no_test" && (
         <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-          <strong className="text-foreground">0 language points</strong> — Optional for NOC
-          TEER 0 or 1 unless claiming points; TEER 2–5 requires at least CLB 4 in all four
+          <strong className="text-foreground">0 language points</strong> — Optional for TEER
+          0 or 1 unless claiming points; TEER 2–5 requires at least CLB 4 in all four
           skills.
         </div>
       )}
 
       {value.mode === "clb" && (
         <>
-          <p className="text-sm text-muted-foreground">
-            Scored by your lowest CLB / NCLC across all four skills (valid within 2 years).
-          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {MODULES.map((mod) => {
               const field = clbField(mod);
@@ -275,7 +272,7 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
         <>
           <div className="space-y-2">
             <Label className="text-base font-semibold text-primary block leading-relaxed">
-              Language test
+              Which language test did you take?
             </Label>
             <Select
               value={value.testType || "select"}

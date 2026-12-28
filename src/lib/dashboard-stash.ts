@@ -2,8 +2,10 @@ import type { DashboardCardPreferences } from "@/lib/dashboard-preferences";
 import type { CrsScoreDocument } from "@/lib/crs-storage";
 import type { OntarioWorkforcePriorityScoreDocument } from "@/lib/ontario-workforce-priority-storage";
 import type { BcSkillsImmigrationScoreDocument } from "@/lib/bc-skills-immigration-storage";
+import type { BcEntrepreneurBaseScoreDocument } from "@/lib/bc-entrepreneur-base-storage";
+import type { ManitobaEoiScoreDocument } from "@/lib/manitoba-eoi-storage";
 
-const STASH_KEY_PREFIX = "nextstop:dashboard:v3";
+const STASH_KEY_PREFIX = "nextstop:dashboard:v7";
 /** Latest Express Entry draw — refresh in background after TTL. */
 const LATEST_DRAW_MAX_AGE_MS = 1000 * 60 * 10;
 /** Scores / prefs / UI — valid for the browser session tab. */
@@ -24,6 +26,8 @@ export type DashboardStashSnapshot = {
   owpsScore: OntarioWorkforcePriorityScoreDocument | null;
   owpsAiScore: OntarioWorkforcePriorityScoreDocument | null;
   bcSiScore: BcSkillsImmigrationScoreDocument | null;
+  bcEiBaseScore: BcEntrepreneurBaseScoreDocument | null;
+  mbEoiScore: ManitobaEoiScoreDocument | null;
   dashboardPrefs: DashboardCardPreferences;
   /** True when cached scores/prefs are still valid (instant paint). */
   hasValidScores: boolean;
@@ -32,7 +36,7 @@ export type DashboardStashSnapshot = {
 };
 
 type DashboardStashPayload = {
-  v: 3;
+  v: 7;
   savedAt: number;
   userId: string;
   ontarioTableOpen: boolean;
@@ -44,6 +48,8 @@ type DashboardStashPayload = {
   owpsScore: OntarioWorkforcePriorityScoreDocument | null;
   owpsAiScore: OntarioWorkforcePriorityScoreDocument | null;
   bcSiScore: BcSkillsImmigrationScoreDocument | null;
+  bcEiBaseScore: BcEntrepreneurBaseScoreDocument | null;
+  mbEoiScore: ManitobaEoiScoreDocument | null;
   dashboardPrefs: DashboardCardPreferences;
 };
 
@@ -55,6 +61,8 @@ const DEFAULT_PREFS: DashboardCardPreferences = {
   showOntarioWorkforcePriority: true,
   showOntarioWorkforcePriorityAi: true,
   showBcSkillsImmigration: true,
+  showBcEntrepreneurBase: true,
+  showManitobaEoi: true,
 };
 
 function storageKey(userId: string): string {
@@ -69,14 +77,16 @@ function isPrefs(value: unknown): value is DashboardCardPreferences {
     typeof p.showHypotheticalCrs === "boolean" &&
     typeof p.showOntarioWorkforcePriority === "boolean" &&
     typeof p.showOntarioWorkforcePriorityAi === "boolean" &&
-    typeof p.showBcSkillsImmigration === "boolean"
+    typeof p.showBcSkillsImmigration === "boolean" &&
+    typeof p.showBcEntrepreneurBase === "boolean" &&
+    typeof p.showManitobaEoi === "boolean"
   );
 }
 
 function parsePayload(raw: string, userId: string): DashboardStashPayload | null {
   try {
     const parsed = JSON.parse(raw) as DashboardStashPayload;
-    if (parsed.v !== 3 || parsed.userId !== userId) return null;
+    if (parsed.v !== 7 || parsed.userId !== userId) return null;
     if (!isPrefs(parsed.dashboardPrefs)) return null;
     return parsed;
   } catch {
@@ -100,6 +110,8 @@ function toSnapshot(payload: DashboardStashPayload, now = Date.now()): Dashboard
     owpsScore: hasValidScores ? payload.owpsScore : null,
     owpsAiScore: hasValidScores ? payload.owpsAiScore : null,
     bcSiScore: hasValidScores ? (payload.bcSiScore ?? null) : null,
+    bcEiBaseScore: hasValidScores ? (payload.bcEiBaseScore ?? null) : null,
+    mbEoiScore: hasValidScores ? (payload.mbEoiScore ?? null) : null,
     dashboardPrefs: hasValidScores ? payload.dashboardPrefs : DEFAULT_PREFS,
     hasValidScores,
     hasValidLatestDraw,
@@ -138,6 +150,8 @@ export type DashboardStashWrite = Partial<{
   owpsScore: OntarioWorkforcePriorityScoreDocument | null;
   owpsAiScore: OntarioWorkforcePriorityScoreDocument | null;
   bcSiScore: BcSkillsImmigrationScoreDocument | null;
+  bcEiBaseScore: BcEntrepreneurBaseScoreDocument | null;
+  mbEoiScore: ManitobaEoiScoreDocument | null;
   dashboardPrefs: DashboardCardPreferences;
 }>;
 
@@ -155,10 +169,12 @@ export function writeDashboardStash(userId: string, patch: DashboardStashWrite):
     patch.owpsScore === undefined &&
     patch.owpsAiScore === undefined &&
     patch.bcSiScore === undefined &&
+    patch.bcEiBaseScore === undefined &&
+    patch.mbEoiScore === undefined &&
     patch.dashboardPrefs === undefined;
 
   const next: DashboardStashPayload = {
-    v: 3,
+    v: 7,
     savedAt: onlyLatestDraw && existing ? existing.savedAt : now,
     userId,
     ontarioTableOpen: patch.ontarioTableOpen ?? existing?.ontarioTableOpen ?? true,
@@ -176,6 +192,12 @@ export function writeDashboardStash(userId: string, patch: DashboardStashWrite):
     owpsAiScore:
       patch.owpsAiScore !== undefined ? patch.owpsAiScore : (existing?.owpsAiScore ?? null),
     bcSiScore: patch.bcSiScore !== undefined ? patch.bcSiScore : (existing?.bcSiScore ?? null),
+    bcEiBaseScore:
+      patch.bcEiBaseScore !== undefined
+        ? patch.bcEiBaseScore
+        : (existing?.bcEiBaseScore ?? null),
+    mbEoiScore:
+      patch.mbEoiScore !== undefined ? patch.mbEoiScore : (existing?.mbEoiScore ?? null),
     dashboardPrefs: patch.dashboardPrefs ?? existing?.dashboardPrefs ?? DEFAULT_PREFS,
   };
 

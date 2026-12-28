@@ -75,6 +75,7 @@ import {
   type OwpsLanguageEntryValue,
 } from "@/components/owps-language-score-fields";
 import { OwpsScoreAssistantChat } from "@/components/owps-score-assistant-chat";
+import { CalculatorEstimateDisclaimer } from "@/components/calculator-estimate-disclaimer";
 import type { OwpsNocLookupMatch } from "@/lib/owps-noc-lookup";
 import { useAuth } from "@/hooks/use-auth";
 import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
@@ -496,10 +497,13 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-muted-foreground text-base leading-relaxed">
-          Estimate your EOI points for the Ontario Workforce Priority stream. Scoring factors
-          are not the same as stream eligibility — you must meet all criteria when invited.
-        </p>
+        <div className="max-w-2xl space-y-2">
+          <p className="text-muted-foreground text-base leading-relaxed">
+            Estimate your EOI points for the Ontario Workforce Priority stream. Scoring factors
+            are not the same as stream eligibility — you must meet all criteria when invited.
+          </p>
+          <CalculatorEstimateDisclaimer />
+        </div>
         <OwpsScoreAssistantChat
           owpsInput={input}
           result={hasCalculated ? result : null}
@@ -819,6 +823,7 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
               <p className="text-sm text-muted-foreground mt-1">
                 / {result.maxScore} points
               </p>
+              <CalculatorEstimateDisclaimer className="justify-center mt-2" />
               {user && (
                 <Button
                   variant="outline"

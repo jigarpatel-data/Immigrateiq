@@ -7,6 +7,7 @@ import { withAuth } from "@/hooks/use-auth";
 import { PremiumContent } from "@/components/premium-content";
 import { CrsAiInterviewChat } from "@/components/crs-ai-interview-chat";
 import { ScoreCalculatorMasterRouter } from "@/components/score-calculator-master-router";
+import { CalculatorEstimateDisclaimer } from "@/components/calculator-estimate-disclaimer";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2 } from "lucide-react";
@@ -23,6 +24,7 @@ function CrsAiCalculatorInner() {
           <p className="mt-1 text-sm text-muted-foreground">
             Premium conversational CRS calculator — same questions as the classic form, with help when you get stuck.
           </p>
+          <CalculatorEstimateDisclaimer className="mt-2" />
         </div>
         <Button asChild variant="outline" size="sm">
           <Link href="/score-calculator">Back to hub</Link>
