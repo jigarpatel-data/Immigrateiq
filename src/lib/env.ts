@@ -26,6 +26,7 @@ const serverEnvSchema = z.object({
   SUPABASE_DRAWS_TABLE: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
   ANTHROPIC_NOC_MODEL: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
 });
 
 function formatEnvError(label: string, error: z.ZodError): string {

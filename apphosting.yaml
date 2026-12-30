@@ -73,6 +73,7 @@ env:
     availability: [RUNTIME]
 
 # Optional — add only after creating the secret + grantaccess:
+# - CRON_SECRET
 # - NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC
 # - NEXT_PUBLIC_STRIPE_CHECKOUT_ORIGIN
 # - STRIPE_WEBHOOK_SECRET

@@ -12,6 +12,7 @@
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
     "build": "next build",
     "start": "next start",
+    "sync:ee-draws": "tsx scripts/sync-express-entry-draws.ts",
     "type": "module",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"

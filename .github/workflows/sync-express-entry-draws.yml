@@ -1,0 +1,59 @@
+name: Sync Express Entry Draws
+
+on:
+  schedule:
+    # Runs hourly Mon-Fri from 12:00 to 21:00 UTC (covers 8am-4pm America/Toronto in both EDT and EST).
+    # The script applies an exact America/Toronto weekday 08:00-16:59 guard via --respect-toronto-window.
+    - cron: "0 12-21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview changes without writing to Supabase"
+        required: false
+        type: boolean
+        default: false
+      repair_existing:
+        description: "Also repair mismatched fields on existing draw_table rows"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-express-entry-draws
+  cancel-in-progress: false
+
+jobs:
+  sync-draws:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Express Entry draw sync agent
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            npx tsx scripts/sync-express-entry-draws.ts --respect-toronto-window
+          else
+            ARGS=""
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              ARGS="$ARGS --dry-run"
+            fi
+            if [ "${{ inputs.repair_existing }}" = "true" ]; then
+              ARGS="$ARGS --repair-existing"
+            fi
+            npx tsx scripts/sync-express-entry-draws.ts $ARGS
+          fi
