@@ -268,10 +268,10 @@ function ChoiceChips({
             aria-selected={selected}
             onClick={() => onChange(o.value)}
             className={cn(
-              "rounded-md border px-4 py-2.5 text-left text-sm font-medium transition-colors",
+              "rounded-md border px-4 py-2.5 text-left text-sm transition-colors",
               selected
-                ? "border-accent bg-accent/15 text-foreground shadow-[0_0_0_1px_hsl(var(--accent)/0.35)]"
-                : "border-white/15 bg-transparent text-muted-foreground hover:border-white/25 hover:text-foreground"
+                ? "border-accent bg-accent/15 font-medium text-foreground shadow-[0_0_0_1px_hsl(var(--accent)/0.35)]"
+                : "border-border bg-card dark:bg-transparent dark:border-white/15 font-normal text-muted-foreground hover:border-foreground/30 dark:hover:border-white/25 hover:text-foreground"
             )}
           >
             {o.label}
@@ -600,7 +600,7 @@ function CrsBreakdownSection({
   const [open, setOpen] = useState(false);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="space-y-1.5">
-      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left font-semibold hover:bg-muted/50">
+      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left font-medium hover:bg-muted/50">
         <span className="flex min-w-0 items-center gap-1.5">
           <ChevronDown
             className={cn(
@@ -1148,7 +1148,7 @@ export default function CrsCalculatorPage() {
       <>
         {step === "marital" && (
           <div className="space-y-4">
-            <Label htmlFor="marital_status" className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label htmlFor="marital_status" className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               1) What is your marital status?
             </Label>
             <ChoiceChips
@@ -1181,7 +1181,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "spouse_canadian" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               2) Is your spouse or common-law partner a citizen or permanent resident of Canada?
             </Label>
             <ChoiceChips
@@ -1202,7 +1202,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "spouse_coming" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               2) ii. Will your spouse or common-law partner come with you to Canada?
             </Label>
             <p className="text-sm text-muted-foreground">
@@ -1231,7 +1231,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "age" && (
           <div className="space-y-4">
-            <Label htmlFor="age" className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label htmlFor="age" className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               3) How old are you?
             </Label>
             <p className="text-sm text-muted-foreground">
@@ -1248,7 +1248,7 @@ export default function CrsCalculatorPage() {
                 handleStepChange("age");
               }}
             >
-              <SelectTrigger id="age" className="mt-1 h-11 w-full max-w-md text-base">
+              <SelectTrigger id="age" className="mt-1 h-10 w-full max-w-md text-sm">
                 <SelectValue placeholder="Select..." />
               </SelectTrigger>
               <SelectContent
@@ -1270,11 +1270,11 @@ export default function CrsCalculatorPage() {
         {step === "education" && (
           <div className="space-y-4">
             <div>
-              <Label className="text-base font-semibold text-primary">
+              <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
                 4) What is your level of education?
               </Label>
-              <p className="text-sm text-muted-foreground mt-1">
-                Enter the highest level of education for which you earned a <strong>Canadian degree, diploma or certificate</strong> or had an Educational Credential Assessment (ECA) if you did your study outside Canada.
+              <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                Enter the highest level of education for which you earned a <span className="font-medium text-foreground">Canadian degree, diploma or certificate</span> or had an Educational Credential Assessment (ECA) if you did your study outside Canada.
               </p>
             </div>
             <Select
@@ -1284,7 +1284,7 @@ export default function CrsCalculatorPage() {
                 handleStepChange("education");
               }}
             >
-              <SelectTrigger className="h-11 text-base">
+              <SelectTrigger className="h-10 text-sm">
                 <SelectValue placeholder="Select..." />
               </SelectTrigger>
               <SelectContent>
@@ -1300,12 +1300,12 @@ export default function CrsCalculatorPage() {
         )}
         {step === "education_in_canada" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               4b) Have you earned a Canadian degree, diploma or certificate?
             </Label>
             <div className="space-y-2 text-sm text-muted-foreground">
               <p>
-                <strong className="text-foreground">Note: to answer yes</strong>
+                <span className="font-medium text-foreground">Note: to answer yes</span>
               </p>
               <ul className="list-disc space-y-1.5 pl-5">
                 <li>
@@ -1347,7 +1347,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "education_in_canada_level" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               4c) Choose the best answer to describe this level of education.
             </Label>
             <ChoiceChips
@@ -1372,7 +1372,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_recent" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               5i) Are your language test results less than two years old?
             </Label>
             <p className="text-sm text-muted-foreground mt-1 mb-2">
@@ -1392,7 +1392,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_test" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               5ii) Which language test did you take for your first official language?
             </Label>
             <p className="text-sm text-muted-foreground">
@@ -1426,15 +1426,15 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_ielts" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your IELTS scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
               Enter your band score for each module. CLB level will be calculated automatically.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="ielts-speaking">Speaking</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="ielts-speaking" className="text-xs font-medium text-muted-foreground">Speaking</Label>
                 <Select
                   value={ieltsScores?.speaking != null ? String(ieltsScores.speaking) : "select"}
                   onValueChange={(v) => {
@@ -1455,7 +1455,7 @@ export default function CrsCalculatorPage() {
                     handleStepChange("first_lang_ielts");
                   }}
                 >
-                  <SelectTrigger id="ielts-speaking" className="h-11 text-base">
+                  <SelectTrigger id="ielts-speaking" className="h-10 text-sm">
                     <SelectValue placeholder="Select..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1466,8 +1466,8 @@ export default function CrsCalculatorPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label htmlFor="ielts-listening">Listening</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="ielts-listening" className="text-xs font-medium text-muted-foreground">Listening</Label>
                 <Select
                   value={ieltsScores?.listening != null && ieltsScores.listening > 0 ? String(ieltsScores.listening) : "select"}
                   onValueChange={(v) => {
@@ -1488,7 +1488,7 @@ export default function CrsCalculatorPage() {
                     handleStepChange("first_lang_ielts");
                   }}
                 >
-                  <SelectTrigger id="ielts-listening" className="h-11 text-base">
+                  <SelectTrigger id="ielts-listening" className="h-10 text-sm">
                     <SelectValue placeholder="Select..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1499,8 +1499,8 @@ export default function CrsCalculatorPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label htmlFor="ielts-reading">Reading</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="ielts-reading" className="text-xs font-medium text-muted-foreground">Reading</Label>
                 <Select
                   value={ieltsScores?.reading != null && ieltsScores.reading > 0 ? String(ieltsScores.reading) : "select"}
                   onValueChange={(v) => {
@@ -1521,7 +1521,7 @@ export default function CrsCalculatorPage() {
                     handleStepChange("first_lang_ielts");
                   }}
                 >
-                  <SelectTrigger id="ielts-reading" className="h-11 text-base">
+                  <SelectTrigger id="ielts-reading" className="h-10 text-sm">
                     <SelectValue placeholder="Select..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1532,8 +1532,8 @@ export default function CrsCalculatorPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label htmlFor="ielts-writing">Writing</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="ielts-writing" className="text-xs font-medium text-muted-foreground">Writing</Label>
                 <Select
                   value={ieltsScores?.writing != null && ieltsScores.writing > 0 ? String(ieltsScores.writing) : "select"}
                   onValueChange={(v) => {
@@ -1554,7 +1554,7 @@ export default function CrsCalculatorPage() {
                     handleStepChange("first_lang_ielts");
                   }}
                 >
-                  <SelectTrigger id="ielts-writing" className="h-11 text-base">
+                  <SelectTrigger id="ielts-writing" className="h-10 text-sm">
                     <SelectValue placeholder="Select..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -1581,7 +1581,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_celpip" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your CELPIP scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -1589,8 +1589,8 @@ export default function CrsCalculatorPage() {
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => (
-                <div key={mod}>
-                  <Label htmlFor={`celpip-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                <div key={mod} className="space-y-1.5">
+                  <Label htmlFor={`celpip-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                   <Select
                     value={celpipScores?.[mod] != null && celpipScores[mod] > 0 ? String(celpipScores[mod]) : "select"}
                     onValueChange={(v) => {
@@ -1611,7 +1611,7 @@ export default function CrsCalculatorPage() {
                       handleStepChange("first_lang_celpip");
                     }}
                   >
-                    <SelectTrigger id={`celpip-${mod}`} className="h-11 text-base">
+                    <SelectTrigger id={`celpip-${mod}`} className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -1639,7 +1639,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_pte" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your PTE Core scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -1647,8 +1647,8 @@ export default function CrsCalculatorPage() {
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => (
-                <div key={mod}>
-                  <Label htmlFor={`pte-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                <div key={mod} className="space-y-1.5">
+                  <Label htmlFor={`pte-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                   <Select
                     value={pteScores?.[mod] != null && pteScores[mod] > 0 ? String(pteScores[mod]) : "select"}
                     onValueChange={(v) => {
@@ -1669,7 +1669,7 @@ export default function CrsCalculatorPage() {
                       handleStepChange("first_lang_pte");
                     }}
                   >
-                    <SelectTrigger id={`pte-${mod}`} className="h-11 text-base">
+                    <SelectTrigger id={`pte-${mod}`} className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -1697,7 +1697,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_tef" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your TEF Canada scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -1707,8 +1707,8 @@ export default function CrsCalculatorPage() {
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => {
                 const tefOpts = mod === "speaking" ? TEF_SPEAKING_OPTIONS : mod === "listening" ? TEF_LISTENING_OPTIONS : mod === "reading" ? TEF_READING_OPTIONS : TEF_WRITING_OPTIONS;
                 return (
-                  <div key={mod}>
-                    <Label htmlFor={`tef-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                  <div key={mod} className="space-y-1.5">
+                    <Label htmlFor={`tef-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                     <Select
                       value={tefScores?.[mod] != null && tefScores[mod] > 0 ? String(tefScores[mod]) : "select"}
                       onValueChange={(v) => {
@@ -1729,7 +1729,7 @@ export default function CrsCalculatorPage() {
                         handleStepChange("first_lang_tef");
                       }}
                     >
-                      <SelectTrigger id={`tef-${mod}`} className="h-11 text-base">
+                      <SelectTrigger id={`tef-${mod}`} className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -1758,7 +1758,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_tcf" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your TCF Canada scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -1769,8 +1769,8 @@ export default function CrsCalculatorPage() {
                 const isSw = mod === "speaking" || mod === "writing";
                 const options = isSw ? TCF_SW_OPTIONS : mod === "listening" ? TCF_LISTENING_OPTIONS : TCF_READING_OPTIONS;
                 return (
-                  <div key={mod}>
-                    <Label htmlFor={`tcf-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                  <div key={mod} className="space-y-1.5">
+                    <Label htmlFor={`tcf-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                     <Select
                       value={tcfScores?.[mod] != null && tcfScores[mod] > 0 ? String(tcfScores[mod]) : "select"}
                       onValueChange={(v) => {
@@ -1791,7 +1791,7 @@ export default function CrsCalculatorPage() {
                         handleStepChange("first_lang_tcf");
                       }}
                     >
-                      <SelectTrigger id={`tcf-${mod}`} className="h-11 text-base">
+                      <SelectTrigger id={`tcf-${mod}`} className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -1820,7 +1820,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "first_lang_clb" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your first language test scores (CLB level)
             </Label>
             <p className="text-sm text-muted-foreground mb-2">
@@ -1845,7 +1845,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_test" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               5iii) Do you have other language results?
             </Label>
             <p className="text-sm text-muted-foreground mb-2">
@@ -1892,7 +1892,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_ielts" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your second language (IELTS) scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -1900,8 +1900,8 @@ export default function CrsCalculatorPage() {
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => (
-                <div key={mod}>
-                  <Label htmlFor={`second-ielts-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                <div key={mod} className="space-y-1.5">
+                  <Label htmlFor={`second-ielts-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                   <Select
                     value={secondIeltsScores?.[mod] != null && secondIeltsScores[mod] > 0 ? String(secondIeltsScores[mod]) : "select"}
                     onValueChange={(v) => {
@@ -1922,7 +1922,7 @@ export default function CrsCalculatorPage() {
                       handleStepChange("second_lang_ielts");
                     }}
                   >
-                    <SelectTrigger id={`second-ielts-${mod}`} className="h-11 text-base">
+                    <SelectTrigger id={`second-ielts-${mod}`} className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -1950,7 +1950,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_celpip" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your second language (CELPIP) scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -1958,8 +1958,8 @@ export default function CrsCalculatorPage() {
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => (
-                <div key={mod}>
-                  <Label htmlFor={`second-celpip-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                <div key={mod} className="space-y-1.5">
+                  <Label htmlFor={`second-celpip-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                   <Select
                     value={secondCelpipScores?.[mod] != null && secondCelpipScores[mod] > 0 ? String(secondCelpipScores[mod]) : "select"}
                     onValueChange={(v) => {
@@ -1980,7 +1980,7 @@ export default function CrsCalculatorPage() {
                       handleStepChange("second_lang_celpip");
                     }}
                   >
-                    <SelectTrigger id={`second-celpip-${mod}`} className="h-11 text-base">
+                    <SelectTrigger id={`second-celpip-${mod}`} className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -2008,7 +2008,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_pte" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your second language (PTE Core) scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -2016,8 +2016,8 @@ export default function CrsCalculatorPage() {
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => (
-                <div key={mod}>
-                  <Label htmlFor={`second-pte-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                <div key={mod} className="space-y-1.5">
+                  <Label htmlFor={`second-pte-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                   <Select
                     value={secondPteScores?.[mod] != null && secondPteScores[mod] > 0 ? String(secondPteScores[mod]) : "select"}
                     onValueChange={(v) => {
@@ -2038,7 +2038,7 @@ export default function CrsCalculatorPage() {
                       handleStepChange("second_lang_pte");
                     }}
                   >
-                    <SelectTrigger id={`second-pte-${mod}`} className="h-11 text-base">
+                    <SelectTrigger id={`second-pte-${mod}`} className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -2066,7 +2066,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_tef" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your second language (TEF Canada) scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -2076,8 +2076,8 @@ export default function CrsCalculatorPage() {
               {(["speaking", "listening", "reading", "writing"] as const).map((mod) => {
                 const tefOpts = mod === "speaking" ? TEF_SPEAKING_OPTIONS : mod === "listening" ? TEF_LISTENING_OPTIONS : mod === "reading" ? TEF_READING_OPTIONS : TEF_WRITING_OPTIONS;
                 return (
-                  <div key={mod}>
-                    <Label htmlFor={`second-tef-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                  <div key={mod} className="space-y-1.5">
+                    <Label htmlFor={`second-tef-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                     <Select
                       value={secondTefScores?.[mod] != null && secondTefScores[mod] > 0 ? String(secondTefScores[mod]) : "select"}
                       onValueChange={(v) => {
@@ -2098,7 +2098,7 @@ export default function CrsCalculatorPage() {
                         handleStepChange("second_lang_tef");
                       }}
                     >
-                      <SelectTrigger id={`second-tef-${mod}`} className="h-11 text-base">
+                      <SelectTrigger id={`second-tef-${mod}`} className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -2127,7 +2127,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_tcf" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your second language (TCF Canada) scores by module
             </Label>
             <p className="text-sm text-muted-foreground mb-4">
@@ -2138,8 +2138,8 @@ export default function CrsCalculatorPage() {
                 const isSw = mod === "speaking" || mod === "writing";
                 const options = isSw ? TCF_SW_OPTIONS : mod === "listening" ? TCF_LISTENING_OPTIONS : TCF_READING_OPTIONS;
                 return (
-                  <div key={mod}>
-                    <Label htmlFor={`second-tcf-${mod}`}>{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                  <div key={mod} className="space-y-1.5">
+                    <Label htmlFor={`second-tcf-${mod}`} className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                     <Select
                       value={secondTcfScores?.[mod] != null && secondTcfScores[mod] > 0 ? String(secondTcfScores[mod]) : "select"}
                       onValueChange={(v) => {
@@ -2160,7 +2160,7 @@ export default function CrsCalculatorPage() {
                         handleStepChange("second_lang_tcf");
                       }}
                     >
-                      <SelectTrigger id={`second-tcf-${mod}`} className="h-11 text-base">
+                      <SelectTrigger id={`second-tcf-${mod}`} className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -2189,7 +2189,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "second_lang_clb" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               Enter your second language test scores (CLB level)
             </Label>
             <ChoiceChips
@@ -2207,7 +2207,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "canadian_work" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               6i) In the last 10 years, how many years of skilled work experience in Canada do you have?
             </Label>
             <p className="text-sm text-muted-foreground mt-2 mb-2">
@@ -2237,10 +2237,10 @@ export default function CrsCalculatorPage() {
         )}
         {step === "canadian_work_high_wage" && (
           <div className="space-y-4">
-            <span className="text-sm text-muted-foreground font-medium">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Labour Market Integration — Extra Points
             </span>
-            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block mt-1 leading-snug">
               6i-b) Do you have at least 12 months of Canadian skilled work experience in a high-wage occupation?
             </Label>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -2357,7 +2357,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "foreign_work" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               6ii) In the last 10 years, how many total years of foreign skilled work experience do you have?
             </Label>
             <p className="text-sm text-muted-foreground mt-2 mb-2">
@@ -2383,9 +2383,9 @@ export default function CrsCalculatorPage() {
         )}
         {step === "spouse_factors" && input.spouse && (
           <div className="space-y-4">
-            <h3 className="font-semibold text-primary">B. Spouse or common-law partner factors</h3>
-            <div>
-              <Label>Spouse&apos;s level of education</Label>
+            <h3 className="text-lg font-medium tracking-[-0.015em] text-foreground leading-snug">B. Spouse or common-law partner factors</h3>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-normal text-foreground/90 leading-snug">Spouse&apos;s level of education</Label>
               <Select
                 value={(input.spouse.education_level as string) === "select" ? "select" : input.spouse.education_level}
                 onValueChange={(v) => {
@@ -2395,7 +2395,7 @@ export default function CrsCalculatorPage() {
                   handleStepChange("spouse_factors");
                 }}
               >
-                <SelectTrigger className="h-11 text-base">
+                <SelectTrigger className="h-10 text-sm">
                   <SelectValue placeholder="Select..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -2409,7 +2409,7 @@ export default function CrsCalculatorPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Spouse&apos;s first official language (CLB)</Label>
+              <Label className="text-sm font-normal text-foreground/90 leading-snug">Spouse&apos;s first official language (CLB)</Label>
               <ChoiceChips
                 options={CLB_SECOND_LANG_OPTIONS.map((o) => ({
                   value: String(o.value),
@@ -2431,8 +2431,8 @@ export default function CrsCalculatorPage() {
                 }}
               />
             </div>
-            <div className="space-y-4">
-              <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <div className="space-y-2">
+              <Label className="text-sm font-normal text-foreground/90 block leading-snug">
                 12) In the last 10 years, how many years of skilled work experience in Canada does your spouse/common-law partner have?
               </Label>
               <p className="text-sm text-muted-foreground">
@@ -2469,7 +2469,7 @@ export default function CrsCalculatorPage() {
         )}
         {step === "trade_certificate" && (
           <div className="space-y-4">
-            <Label className="text-lg font-semibold text-primary block leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block leading-snug">
               7) Do you have a certificate of qualification from a Canadian province, territory or federal body?
             </Label>
             <p className="text-sm text-muted-foreground mt-2 mb-2">
@@ -2489,10 +2489,10 @@ export default function CrsCalculatorPage() {
         )}
         {step === "job_offer" && (
           <div className="space-y-4">
-            <span className="text-sm text-muted-foreground font-medium">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Labour Market Integration
             </span>
-            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block mt-1 leading-snug">
               8) Do you have a qualifying job offer in Canada?
             </Label>
             <p className="text-sm text-muted-foreground mt-2 mb-2 leading-relaxed">
@@ -2514,14 +2514,14 @@ export default function CrsCalculatorPage() {
         )}
         {step === "job_offer_high_wage" && (
           <div className="space-y-4">
-            <span className="text-sm text-muted-foreground font-medium">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Labour Market Integration — Job Offer
             </span>
-            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block mt-1 leading-snug">
               8b) Is your qualifying job offer in a high-wage occupation?
             </Label>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Under Labour Market Integration, IRCC awards the <strong>higher</strong> of your Canadian work experience points or your qualifying high-wage job offer points (never both combined).{" "}
+              Under Labour Market Integration, IRCC awards the <span className="font-medium text-foreground">higher</span> of your Canadian work experience points or your qualifying high-wage job offer points (never both combined).{" "}
               <a
                 href={HIGH_WAGE_OCCUPATIONS_URL}
                 target="_blank"
@@ -2634,8 +2634,8 @@ export default function CrsCalculatorPage() {
         )}
         {step === "nomination" && (
           <div className="space-y-4">
-            <span className="text-sm text-muted-foreground font-medium">Additional Points</span>
-            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Additional Points</span>
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block mt-1 leading-snug">
               9) Do you have a nomination certificate from a province or territory?
             </Label>
             <ChoiceChips
@@ -2652,8 +2652,8 @@ export default function CrsCalculatorPage() {
         )}
         {step === "sibling" && (
           <div className="space-y-4">
-            <span className="text-sm text-muted-foreground font-medium">Additional Points</span>
-            <Label className="text-lg font-semibold text-primary block mt-1 leading-relaxed">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Additional Points</span>
+            <Label className="text-lg font-medium tracking-[-0.015em] text-foreground block mt-1 leading-snug">
               10) Do you or your spouse have at least one brother or sister living in Canada who is a citizen or permanent resident?
             </Label>
             <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
@@ -2678,7 +2678,7 @@ export default function CrsCalculatorPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="space-y-2">
-        <p className="text-muted-foreground text-base leading-relaxed">
+        <p className="text-sm text-muted-foreground leading-relaxed">
           Calculate your Comprehensive Ranking System score for Express Entry.
         </p>
         <CalculatorEstimateDisclaimer />
@@ -2780,8 +2780,8 @@ export default function CrsCalculatorPage() {
       {result && (
         <Card className="border-primary/50" translate="no">
           <CardHeader>
-            <CardTitle>Your CRS Score</CardTitle>
-            <CardDescription>Comprehensive Ranking System breakdown</CardDescription>
+            <CardTitle className="text-[15px] sm:text-base font-medium text-foreground">Your CRS Score</CardTitle>
+            <CardDescription className="text-xs sm:text-[13px]">Comprehensive Ranking System breakdown</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <p className="text-xs text-muted-foreground">
@@ -2789,7 +2789,7 @@ export default function CrsCalculatorPage() {
               official sources.
             </p>
             <div className="text-center">
-              <p className="text-5xl font-bold text-primary">{result.total_crs}</p>
+              <p className="text-4xl sm:text-5xl font-semibold tracking-tight text-foreground tabular-nums">{result.total_crs}</p>
               <p className="text-sm text-muted-foreground mt-1">Total points (out of 1,270)</p>
               {user && (
                 <Button
@@ -2837,7 +2837,7 @@ export default function CrsCalculatorPage() {
             <Separator />
 
             <div className="space-y-3 text-sm" translate="no">
-              <h4 className="font-medium">Component breakdown</h4>
+              <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Component breakdown</h4>
 
               <CrsBreakdownSection
                 title="A. Core human capital"
@@ -2845,37 +2845,37 @@ export default function CrsCalculatorPage() {
               >
                 <div className="flex justify-between">
                   <span>Age</span>
-                  <span>{result.details.age_core}</span>
+                  <span className="tabular-nums">{result.details.age_core}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Education</span>
-                  <span>{result.details.education_core}</span>
+                  <span className="tabular-nums">{result.details.education_core}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>First official language</span>
-                  <span>{result.details.first_language_core}</span>
+                  <span className="tabular-nums">{result.details.first_language_core}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Second official language</span>
-                  <span>{result.details.second_language_core}</span>
+                  <span className="tabular-nums">{result.details.second_language_core}</span>
                 </div>
                 <div className="flex justify-between font-medium text-foreground pt-1">
                   <span>Labour market integration</span>
-                  <span>
+                  <span className="tabular-nums">
                     {result.details.labour_market_integration ?? result.details.canadian_work_core}
                   </span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>Canadian work experience (base)</span>
-                  <span>{result.details.canadian_work_core}</span>
+                  <span className="tabular-nums">{result.details.canadian_work_core}</span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>High-wage Canadian work extra</span>
-                  <span>+{result.details.canadian_work_high_wage_extra ?? 0}</span>
+                  <span className="tabular-nums">+{result.details.canadian_work_high_wage_extra ?? 0}</span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>Qualifying high-wage job offer</span>
-                  <span>{result.details.job_offer_high_wage ?? 0}</span>
+                  <span className="tabular-nums">{result.details.job_offer_high_wage ?? 0}</span>
                 </div>
                 {((result.details.canadian_work_total ?? result.details.canadian_work_core) > 0 ||
                   (result.details.job_offer_high_wage ?? 0) > 0) && (
@@ -2898,15 +2898,15 @@ export default function CrsCalculatorPage() {
               >
                 <div className="flex justify-between">
                   <span>Spouse education</span>
-                  <span>{result.details.spouse_education}</span>
+                  <span className="tabular-nums">{result.details.spouse_education}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Spouse language</span>
-                  <span>{result.details.spouse_language}</span>
+                  <span className="tabular-nums">{result.details.spouse_language}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Spouse Canadian work</span>
-                  <span>{result.details.spouse_canadian_work}</span>
+                  <span className="tabular-nums">{result.details.spouse_canadian_work}</span>
                 </div>
               </CrsBreakdownSection>
 
@@ -2918,31 +2918,31 @@ export default function CrsCalculatorPage() {
               >
                 <div className="flex justify-between font-medium text-foreground">
                   <span>Education (max 50)</span>
-                  <span>{result.details.transfer_education}</span>
+                  <span className="tabular-nums">{result.details.transfer_education}</span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>Education + language</span>
-                  <span>{result.details.transfer_edu_language}</span>
+                  <span className="tabular-nums">{result.details.transfer_edu_language}</span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>Education + Canadian work</span>
-                  <span>{result.details.transfer_edu_canadian_work}</span>
+                  <span className="tabular-nums">{result.details.transfer_edu_canadian_work}</span>
                 </div>
                 <div className="flex justify-between font-medium text-foreground">
                   <span>Foreign work (max 50)</span>
-                  <span>{result.details.transfer_foreign_work}</span>
+                  <span className="tabular-nums">{result.details.transfer_foreign_work}</span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>Foreign work + language</span>
-                  <span>{result.details.transfer_foreign_language}</span>
+                  <span className="tabular-nums">{result.details.transfer_foreign_language}</span>
                 </div>
                 <div className="ml-2 flex justify-between">
                   <span>Foreign work + Canadian work</span>
-                  <span>{result.details.transfer_foreign_canadian_work}</span>
+                  <span className="tabular-nums">{result.details.transfer_foreign_canadian_work}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Trade certificate (max 50)</span>
-                  <span>{result.details.transfer_trade_certificate}</span>
+                  <span className="tabular-nums">{result.details.transfer_trade_certificate}</span>
                 </div>
               </CrsBreakdownSection>
 
@@ -2954,19 +2954,19 @@ export default function CrsCalculatorPage() {
               >
                 <div className="flex justify-between">
                   <span>Sibling in Canada</span>
-                  <span>{result.details.additional_sibling}</span>
+                  <span className="tabular-nums">{result.details.additional_sibling}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>French language bonus</span>
-                  <span>{result.details.additional_french}</span>
+                  <span className="tabular-nums">{result.details.additional_french}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Education in Canada</span>
-                  <span>{result.details.additional_education_canada}</span>
+                  <span className="tabular-nums">{result.details.additional_education_canada}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Provincial nomination</span>
-                  <span>{result.details.additional_pnp}</span>
+                  <span className="tabular-nums">{result.details.additional_pnp}</span>
                 </div>
               </CrsBreakdownSection>
             </div>
@@ -3040,8 +3040,8 @@ export default function CrsCalculatorPage() {
                         {(["speaking", "listening", "reading", "writing"] as const).map((mod) => {
                           const options = getOptions(mod);
                           return (
-                            <div key={mod}>
-                              <Label className="text-xs">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
+                            <div key={mod} className="space-y-1.5">
+                              <Label className="text-xs font-medium text-muted-foreground">{mod.charAt(0).toUpperCase() + mod.slice(1)}</Label>
                               <Select
                                 value={displayScores[mod] > 0 ? String(displayScores[mod]) : "select"}
                                 onValueChange={(v) => {
@@ -3154,7 +3154,7 @@ export default function CrsCalculatorPage() {
                           <div className="space-y-3">
                             <div className="text-sm font-medium">
                               <span className="text-muted-foreground">With these scores, your CRS would be: </span>
-                              <span className="text-primary">{hypoResult.total_crs}</span>
+                              <span className="font-medium text-foreground tabular-nums">{hypoResult.total_crs}</span>
                               {diff !== 0 && (
                                 <span className={diff > 0 ? "text-green-600" : "text-destructive"}>
                                   {" "}

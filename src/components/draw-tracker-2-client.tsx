@@ -27,6 +27,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Briefcase,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -39,7 +41,12 @@ import {
 } from "lucide-react";
 import Link from 'next/link';
 import type { Draw } from '@/lib/draw-types';
-import { groupDrawsById, type GroupedDraw } from '@/lib/draw-grouping';
+import {
+  formatOccupationScope,
+  groupDrawsById,
+  parseNocItem,
+  type GroupedDraw,
+} from '@/lib/draw-grouping';
 import { getSupabaseDraws, getSupabaseDrawDetails } from '@/lib/supabase-draws';
 import {
   Sheet,
@@ -53,7 +60,6 @@ import { usePrimaryOccupation } from '@/hooks/use-primary-occupation';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DrawRowCard } from '@/components/draw-row-card';
 import {
   clearDrawTrackerFilteredStash,
@@ -305,15 +311,33 @@ export function DrawTracker2Client({
   programNameOptions,
   categoryOptions,
 }: DrawTracker2ClientProps) {
+  const isMobile = useIsMobile();
+  const { primaryOccupation } = usePrimaryOccupation();
+
+  const [initialUrlNoc] = useState(() =>
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("noc")?.trim() ?? ""
+      : ""
+  );
+
   const [listSeed] = useState(() =>
-    resolveDrawTrackerListState(initialDraws, initialOffset, initialError)
+    resolveDrawTrackerListState(initialDraws, initialOffset, initialError, {
+      defaultNoc: initialUrlNoc,
+    })
   );
   const [allDraws, setAllDraws] = useState<Draw[]>(listSeed.draws);
   const [loading, setLoading] = useState(() => {
     if (typeof window === "undefined") return false;
-    const ui = readDrawTrackerUiStash();
-    if (!ui || !hasActiveDrawTrackerFilters(ui)) return false;
-    return readDrawTrackerFilteredStash(ui) == null;
+    if (initialUrlNoc) {
+      return (
+        readDrawTrackerFilteredStash({
+          appliedProgramName: "All",
+          appliedCategory: "All",
+          appliedNocOccupation: initialUrlNoc,
+        }) == null
+      );
+    }
+    return false;
   });
   const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -328,75 +352,64 @@ export function DrawTracker2Client({
   const programSelectOptions = ["All", ...programNameOptions];
   const categorySelectOptions = ["All", ...categoryOptions];
 
-  const [draftProgramName, setDraftProgramName] = useState("All");
-  const [draftCategory, setDraftCategory] = useState("All");
-  const [draftNocOccupation, setDraftNocOccupation] = useState("");
+  const [draftNocOccupation, setDraftNocOccupation] = useState(initialUrlNoc);
   const [appliedProgramName, setAppliedProgramName] = useState("All");
   const [appliedCategory, setAppliedCategory] = useState("All");
-  const [appliedNocOccupation, setAppliedNocOccupation] = useState("");
-  const [programCategoryPanelOpen, setProgramCategoryPanelOpen] = useState(false);
+  const [appliedNocOccupation, setAppliedNocOccupation] = useState(initialUrlNoc);
 
   const [selectedDraw, setSelectedDraw] = useState<GroupedDraw | null>(null);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
+  const [sheetNocQuery, setSheetNocQuery] = useState("");
   const [details, setDetails] = useState<Record<string, string>>({});
+  const [drawOccupationsById, setDrawOccupationsById] = useState<Record<string, string[]>>({});
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [viewMode, setViewMode] = useState<DrawTrackerViewMode>('card');
 
-  const restoredUiRef = useRef<DrawTrackerUiFilters | null | undefined>(undefined);
-  const mountFilterRefreshDone = useRef(false);
+  const mountUrlNocHandledRef = useRef(false);
+  const fetchSeqRef = useRef(0);
+  const isFirstInitialDrawsRef = useRef(true);
 
   const persistUi = useCallback((filters: DrawTrackerUiFilters) => {
     writeDrawTrackerUiStash(filters);
   }, []);
 
-  /** Restore filters/view from sessionStorage; laptop default for view when none saved. */
+  /** Restore view mode from sessionStorage; laptop default when none saved. */
   useLayoutEffect(() => {
-    const ui = readDrawTrackerUiStash();
-    restoredUiRef.current = ui;
-
-    if (ui) {
-      setAppliedProgramName(ui.appliedProgramName);
-      setAppliedCategory(ui.appliedCategory);
-      setAppliedNocOccupation(ui.appliedNocOccupation);
-      setDraftProgramName(ui.appliedProgramName);
-      setDraftCategory(ui.appliedCategory);
-      setDraftNocOccupation(ui.appliedNocOccupation);
-      if (ui.viewMode) {
-        setViewMode(ui.viewMode);
-      } else {
-        const laptop = window.matchMedia("(min-width: 1024px)").matches;
-        setViewMode(laptop ? "table" : "card");
-      }
+    const savedViewMode = readDrawTrackerUiStash()?.viewMode;
+    if (savedViewMode) {
+      setViewMode(savedViewMode);
     } else {
       const laptop = window.matchMedia("(min-width: 1024px)").matches;
       setViewMode(laptop ? "table" : "card");
     }
   }, []);
 
-  const isMobile = useIsMobile();
-  const { primaryOccupation } = usePrimaryOccupation();
-
   const fetchDraws = useCallback(async (params?: {
     currentOffset?: string;
     isNewQuery?: boolean;
     backgroundRefresh?: boolean;
+    targetCount?: number;
     filters?: { programName?: string; category?: string; nocOccupation?: string };
   }): Promise<number> => {
     const currentOffset = params?.currentOffset;
     const isNewQuery = params?.isNewQuery ?? false;
     const backgroundRefresh = params?.backgroundRefresh ?? false;
     const isLoadMore = !!currentOffset && !isNewQuery;
+    const seq = isLoadMore ? fetchSeqRef.current : ++fetchSeqRef.current;
 
     if (isNewQuery && backgroundRefresh) {
       setBackgroundRefreshing(true);
+      setLoadingMore(false);
     } else if (isNewQuery) {
       setLoading(true);
+      setLoadingMore(false);
       setAllDraws([]);
       setOffset(undefined);
     } else if (isLoadMore) {
       setLoadingMore(true);
     } else {
       setLoading(true);
+      setLoadingMore(false);
     }
     if (!backgroundRefresh) {
       setError(null);
@@ -417,8 +430,13 @@ export function DrawTracker2Client({
 
     const { draws, error: fetchError, offset: newOffset } = await getSupabaseDraws(
       currentOffset,
-      filters
+      filters,
+      params?.targetCount
     );
+
+    if (seq !== fetchSeqRef.current) {
+      return 0;
+    }
 
     let addedCount = 0;
 
@@ -463,55 +481,67 @@ export function DrawTracker2Client({
     return addedCount;
   }, [appliedProgramName, appliedCategory, appliedNocOccupation, viewMode]);
 
-  /** Stale-while-revalidate: show cached filtered rows, refresh in background; support ?noc= query param. */
+  /** Respect explicit ?noc= query param on mount; otherwise show unfiltered draws. */
   useEffect(() => {
-    if (mountFilterRefreshDone.current) return;
-    mountFilterRefreshDone.current = true;
+    if (mountUrlNocHandledRef.current) return;
+    mountUrlNocHandledRef.current = true;
 
-    const urlNoc =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("noc")?.trim() ?? ""
-        : "";
-    if (urlNoc) {
-      setDraftProgramName("All");
-      setDraftCategory("All");
-      setDraftNocOccupation(urlNoc);
-      setAppliedProgramName("All");
-      setAppliedCategory("All");
-      setAppliedNocOccupation(urlNoc);
-      persistUi({
+    if (!initialUrlNoc) return;
+
+    const hasCachedRows =
+      readDrawTrackerFilteredStash({
         appliedProgramName: "All",
         appliedCategory: "All",
-        appliedNocOccupation: urlNoc,
-        viewMode,
-      });
-      void fetchDraws({
-        isNewQuery: true,
-        filters: {
-          programName: "All",
-          category: "All",
-          nocOccupation: urlNoc,
-        },
-      });
-      return;
-    }
-
-    const ui = restoredUiRef.current;
-    if (!ui || !hasActiveDrawTrackerFilters(ui)) return;
-
-    const hasCachedRows = readDrawTrackerFilteredStash(ui) != null;
+        appliedNocOccupation: initialUrlNoc,
+      }) != null;
     void fetchDraws({
       isNewQuery: true,
       backgroundRefresh: hasCachedRows,
       filters: {
-        programName: ui.appliedProgramName,
-        category: ui.appliedCategory,
-        nocOccupation: ui.appliedNocOccupation,
+        programName: "All",
+        category: "All",
+        nocOccupation: initialUrlNoc,
       },
     });
-    // Mount-only: explicit filters in fetchDraws; avoid re-run when applied state updates.
+    // Mount-only: apply explicit ?noc= URL param once on entry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const latestSyncStateRef = useRef({
+    hasFilters: false,
+    loading: false,
+    loadingMore: false,
+    loadedCount: 0,
+  });
+  latestSyncStateRef.current = {
+    hasFilters: hasActiveDrawTrackerFilters(
+      uiFiltersFromApplied(appliedProgramName, appliedCategory, appliedNocOccupation, viewMode)
+    ),
+    loading,
+    loadingMore,
+    loadedCount: allDraws.length,
+  };
+
+  /** Sync fresh unfiltered bootstrap rows without remounting or overriding active filters. */
+  useEffect(() => {
+    if (isFirstInitialDrawsRef.current) {
+      isFirstInitialDrawsRef.current = false;
+      return;
+    }
+    const { hasFilters, loading: isLoading, loadingMore: isLoadingMore, loadedCount } =
+      latestSyncStateRef.current;
+    if (
+      !hasFilters &&
+      !isLoading &&
+      !isLoadingMore &&
+      loadedCount <= initialDraws.length
+    ) {
+      setAllDraws(initialDraws);
+      setOffset(initialOffset);
+      setHasMore(!!initialOffset);
+      setError(initialError ?? null);
+    }
+  }, [initialDraws, initialOffset, initialError]);
 
   const groupedDraws = useMemo(() => groupDrawsById(allDraws), [allDraws]);
   const totalLoaded = groupedDraws.length;
@@ -540,7 +570,7 @@ export function DrawTracker2Client({
       return;
     }
     if (hasMore && !loadingMore && !loading) {
-      const added = await fetchDraws({ currentOffset: offset });
+      const added = await fetchDraws({ currentOffset: offset, targetCount: pageSize });
       if (added > 0) {
         setCurrentPage(totalPages + 1);
         scrollToResultsTop();
@@ -553,55 +583,60 @@ export function DrawTracker2Client({
     loadingMore,
     loading,
     offset,
+    pageSize,
     fetchDraws,
     handleGoToPage,
     scrollToResultsTop,
   ]);
 
-  const handlePageSizeChange = useCallback((nextSize: number) => {
-    setPageSize(nextSize);
-    setCurrentPage(1);
-  }, []);
+  const handlePageSizeChange = useCallback(
+    (nextSize: number) => {
+      setPageSize(nextSize);
+      setCurrentPage(1);
+      if (nextSize > totalLoaded && hasMore && !loadingMore && !loading) {
+        void fetchDraws({
+          currentOffset: offset,
+          targetCount: nextSize - totalLoaded,
+        });
+      }
+    },
+    [totalLoaded, hasMore, loadingMore, loading, offset, fetchDraws]
+  );
 
-  const handleApplyPanelFilters = () => {
-    setAppliedProgramName(draftProgramName);
-    setAppliedCategory(draftCategory);
-    setProgramCategoryPanelOpen(false);
+  const handleProgramChange = (nextProgram: string) => {
+    setAppliedProgramName(nextProgram);
     setCurrentPage(1);
     persistUi({
-      appliedProgramName: draftProgramName,
-      appliedCategory: draftCategory,
+      appliedProgramName: nextProgram,
+      appliedCategory,
       appliedNocOccupation,
       viewMode,
     });
     void fetchDraws({
       isNewQuery: true,
       filters: {
-        programName: draftProgramName,
-        category: draftCategory,
+        programName: nextProgram,
+        category: appliedCategory,
+        nocOccupation: appliedNocOccupation,
       },
     });
   };
 
-  const handleResetPanelFilters = () => {
-    setDraftProgramName("All");
-    setDraftCategory("All");
-    setAppliedProgramName("All");
-    setAppliedCategory("All");
-    setProgramCategoryPanelOpen(false);
+  const handleCategoryChange = (nextCategory: string) => {
+    setAppliedCategory(nextCategory);
     setCurrentPage(1);
     persistUi({
-      appliedProgramName: "All",
-      appliedCategory: "All",
+      appliedProgramName,
+      appliedCategory: nextCategory,
       appliedNocOccupation,
       viewMode,
     });
     void fetchDraws({
       isNewQuery: true,
       filters: {
-        programName: "All",
-        category: "All",
-        nocOccupation: appliedNocOccupation.trim(),
+        programName: appliedProgramName,
+        category: nextCategory,
+        nocOccupation: appliedNocOccupation,
       },
     });
   };
@@ -627,43 +662,11 @@ export function DrawTracker2Client({
   };
 
   const handleClearProgram = () => {
-    setDraftProgramName("All");
-    setAppliedProgramName("All");
-    setCurrentPage(1);
-    persistUi({
-      appliedProgramName: "All",
-      appliedCategory,
-      appliedNocOccupation,
-      viewMode,
-    });
-    void fetchDraws({
-      isNewQuery: true,
-      filters: {
-        programName: "All",
-        category: appliedCategory,
-        nocOccupation: appliedNocOccupation,
-      },
-    });
+    handleProgramChange("All");
   };
 
   const handleClearCategory = () => {
-    setDraftCategory("All");
-    setAppliedCategory("All");
-    setCurrentPage(1);
-    persistUi({
-      appliedProgramName,
-      appliedCategory: "All",
-      appliedNocOccupation,
-      viewMode,
-    });
-    void fetchDraws({
-      isNewQuery: true,
-      filters: {
-        programName: appliedProgramName,
-        category: "All",
-        nocOccupation: appliedNocOccupation,
-      },
-    });
+    handleCategoryChange("All");
   };
 
   const handleClearNoc = () => {
@@ -687,8 +690,6 @@ export function DrawTracker2Client({
   };
 
   const handleResetFilters = () => {
-    setDraftProgramName("All");
-    setDraftCategory("All");
     setDraftNocOccupation("");
     setAppliedProgramName("All");
     setAppliedCategory("All");
@@ -700,7 +701,6 @@ export function DrawTracker2Client({
       appliedNocOccupation: "",
       viewMode,
     });
-    clearDrawTrackerFilteredStash();
     void fetchDraws({
       isNewQuery: true,
       filters: { programName: "All", category: "All", nocOccupation: "" },
@@ -717,18 +717,19 @@ export function DrawTracker2Client({
     });
   };
 
-  const panelFilterCount = [appliedProgramName, appliedCategory].filter(
-    (v) => v && v !== "All"
-  ).length;
+  const isOccupationSearch = appliedNocOccupation.trim().length > 0;
   const activeFilterCount =
-    panelFilterCount + (appliedNocOccupation.trim().length > 0 ? 1 : 0);
+    (appliedProgramName !== "All" ? 1 : 0) +
+    (appliedCategory !== "All" ? 1 : 0) +
+    (isOccupationSearch ? 1 : 0);
 
   const handleDrawClick = useCallback(
     async (draw: GroupedDraw, rowKey: string) => {
       setSelectedDraw(draw);
       setSelectedRowKey(rowKey);
+      setSheetNocQuery("");
 
-      if (!details[draw.id]) {
+      if (!details[draw.id] || drawOccupationsById[draw.id] === undefined) {
         setLoadingDetails(true);
         const result = await getSupabaseDrawDetails(draw.id);
         if (result.details) {
@@ -740,10 +741,16 @@ export function DrawTracker2Client({
         } else if (result.error) {
           setDetails((prev) => ({ ...prev, [draw.id]: 'Failed to load details.' }));
         }
+        if (result.occupations) {
+          setDrawOccupationsById((prev) => ({
+            ...prev,
+            [draw.id]: result.occupations!,
+          }));
+        }
         setLoadingDetails(false);
       }
     },
-    [details]
+    [details, drawOccupationsById]
   );
 
   const isMyNocActive =
@@ -782,91 +789,39 @@ export function DrawTracker2Client({
     totalLoaded > 0 ||
     !!primaryOccupation;
 
+  const activeSearchTerm = appliedNocOccupation.trim().toLowerCase();
+
+  const panelOccupations = useMemo(() => {
+    if (!selectedDraw) return [];
+    const fetched = drawOccupationsById[selectedDraw.id];
+    const base =
+      fetched !== undefined && (fetched.length > 0 || selectedDraw.matchedNocs.length === 0)
+        ? fetched
+        : selectedDraw.matchedNocs;
+    if (!activeSearchTerm) return base;
+    const matched: string[] = [];
+    const rest: string[] = [];
+    for (const noc of base) {
+      if (noc.toLowerCase().includes(activeSearchTerm)) {
+        matched.push(noc);
+      } else {
+        rest.push(noc);
+      }
+    }
+    return [...matched, ...rest];
+  }, [selectedDraw, drawOccupationsById, activeSearchTerm]);
+
+  const filteredSheetNocs = useMemo(() => {
+    const q = sheetNocQuery.trim().toLowerCase();
+    if (!q) return panelOccupations;
+    return panelOccupations.filter((noc) => noc.toLowerCase().includes(q));
+  }, [panelOccupations, sheetNocQuery]);
+
   return (
     <div className="space-y-5">
       <Card className="border shadow-sm">
         <CardContent className="space-y-3 p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Popover
-              modal={false}
-              open={programCategoryPanelOpen}
-              onOpenChange={(open) => {
-                setProgramCategoryPanelOpen(open);
-                if (open) {
-                  setDraftProgramName(appliedProgramName);
-                  setDraftCategory(appliedCategory);
-                }
-              }}
-            >
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 shrink-0 justify-center gap-2 sm:justify-start"
-                  aria-label="Program and category filters"
-                >
-                  <Filter className="h-4 w-4" />
-                  <span>Filters</span>
-                  {panelFilterCount > 0 && (
-                    <Badge
-                      variant="secondary"
-                      className="ml-0.5 h-5 min-w-[1.25rem] justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums"
-                    >
-                      {panelFilterCount}
-                    </Badge>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 p-4" align="start" sideOffset={8}>
-                <div className="space-y-4">
-                  <p className="text-sm font-medium leading-none">Program &amp; category</p>
-                  <div className="grid gap-2">
-                    <Label htmlFor="dt2-program">Program</Label>
-                    <Select value={draftProgramName} onValueChange={setDraftProgramName}>
-                      <SelectTrigger id="dt2-program">
-                        <SelectValue placeholder="Program" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {programSelectOptions.map((opt) => (
-                          <SelectItem key={`p-${opt}`} value={opt}>
-                            {opt}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="dt2-category">Category</Label>
-                    <Select value={draftCategory} onValueChange={setDraftCategory}>
-                      <SelectTrigger id="dt2-category">
-                        <SelectValue placeholder="Category" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {categorySelectOptions.map((opt) => (
-                          <SelectItem key={`c-${opt}`} value={opt}>
-                            {opt}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleResetPanelFilters}
-                    >
-                      Reset
-                    </Button>
-                    <Button type="button" size="sm" onClick={handleApplyPanelFilters}>
-                      Apply
-                    </Button>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search
@@ -875,9 +830,9 @@ export function DrawTracker2Client({
                 />
                 <Input
                   id="dt2-noc"
-                  aria-label="NOC or occupation"
+                  aria-label="Search by occupation or NOC"
                   className="pl-9 pr-8"
-                  placeholder="e.g. 21231 or software engineer"
+                  placeholder="Search by occupation or NOC (e.g. 21231, software engineer, nurse)"
                   value={draftNocOccupation}
                   onChange={(e) => setDraftNocOccupation(e.target.value)}
                   onKeyDown={(e) => {
@@ -911,13 +866,49 @@ export function DrawTracker2Client({
                 className="shrink-0"
                 onClick={handleApplyNocSearch}
               >
-                Apply
+                Search
               </Button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0 lg:items-center">
+              <Select value={appliedProgramName} onValueChange={handleProgramChange}>
+                <SelectTrigger
+                  id="dt2-program"
+                  aria-label="Filter by program"
+                  className="h-10 w-full lg:w-[170px]"
+                >
+                  <SelectValue placeholder="All Programs" />
+                </SelectTrigger>
+                <SelectContent>
+                  {programSelectOptions.map((opt) => (
+                    <SelectItem key={`p-${opt}`} value={opt}>
+                      {opt === "All" ? "All Programs" : opt}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={appliedCategory} onValueChange={handleCategoryChange}>
+                <SelectTrigger
+                  id="dt2-category"
+                  aria-label="Filter by category"
+                  className="h-10 w-full lg:w-[200px]"
+                >
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categorySelectOptions.map((opt) => (
+                    <SelectItem key={`c-${opt}`} value={opt}>
+                      {opt === "All" ? "All Categories" : opt}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {!isMobile && (
               <div
-                className="inline-flex shrink-0 items-center rounded-lg border bg-muted/40 p-0.5"
+                className="inline-flex shrink-0 items-center rounded-lg border bg-muted/40 p-0.5 self-start lg:self-auto"
                 role="group"
                 aria-label="View mode"
               >
@@ -993,13 +984,17 @@ export function DrawTracker2Client({
                 </Badge>
               )}
               {appliedNocOccupation.trim().length > 0 && (
-                <Badge variant="secondary" className="gap-1 pr-1 font-normal">
-                  <span>NOC/occupation: {appliedNocOccupation.trim()}</span>
+                <Badge
+                  variant="secondary"
+                  className="gap-1.5 border border-accent/30 bg-accent/10 pr-1 font-normal text-foreground"
+                >
+                  <CheckCircle2 className="h-3 w-3 shrink-0 text-accent" aria-hidden />
+                  <span>Occupation: {appliedNocOccupation.trim()}</span>
                   <button
                     type="button"
                     onClick={handleClearNoc}
                     className="rounded-sm p-0.5 hover:bg-muted-foreground/20"
-                    aria-label={`Remove NOC filter ${appliedNocOccupation.trim()}`}
+                    aria-label={`Remove occupation filter ${appliedNocOccupation.trim()}`}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1077,7 +1072,7 @@ export function DrawTracker2Client({
           </Card>
         ) : viewMode === 'card' || isMobile ? (
           <>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {paginatedDraws.map((draw, idx) => {
                 const globalIndex = startIndex + idx;
                 const rowKey = getDrawRowKey(draw, globalIndex);
@@ -1086,6 +1081,7 @@ export function DrawTracker2Client({
                     key={rowKey}
                     draw={draw}
                     selected={selectedRowKey === rowKey}
+                    isOccupationSearch={isOccupationSearch}
                     onSelect={() => handleDrawClick(draw, rowKey)}
                   />
                 );
@@ -1128,8 +1124,15 @@ export function DrawTracker2Client({
                     <TableHead className="w-[110px] whitespace-nowrap text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Invitations
                     </TableHead>
-                    <TableHead className="min-w-[220px] max-w-[300px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      NOC / Occupations / TEER
+                    <TableHead
+                      className={cn(
+                        "text-xs font-semibold uppercase tracking-wide text-muted-foreground",
+                        isOccupationSearch
+                          ? "min-w-[240px] max-w-[340px]"
+                          : "w-[150px] whitespace-nowrap"
+                      )}
+                    >
+                      {isOccupationSearch ? "Matched Occupation" : "Occupations"}
                     </TableHead>
                     <TableHead className="w-[64px] whitespace-nowrap text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Source
@@ -1141,7 +1144,10 @@ export function DrawTracker2Client({
                     const globalIndex = startIndex + idx;
                     const rowKey = getDrawRowKey(draw, globalIndex);
                     const isSelected = selectedRowKey === rowKey;
-                    const nocText = draw["NOC/Other"] || "Not specified";
+                    const scopeLabel = formatOccupationScope(draw.matchedNocs);
+                    const visibleMatchedNocs = draw.matchedNocs.slice(0, 2);
+                    const remainingMatchedCount =
+                      draw.matchedNocs.length - visibleMatchedNocs.length;
 
                     return (
                       <TableRow
@@ -1187,12 +1193,55 @@ export function DrawTracker2Client({
                           {draw["Total Draw Invitations"] || "—"}
                         </TableCell>
                         <TableCell>
-                          <p
-                            className="line-clamp-2 max-w-[300px] text-xs leading-relaxed text-muted-foreground"
-                            title={nocText}
-                          >
-                            {nocText}
-                          </p>
+                          {isOccupationSearch ? (
+                            visibleMatchedNocs.length === 0 ? (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            ) : (
+                              <div className="space-y-1 max-w-[340px]">
+                                {visibleMatchedNocs.map((raw) => {
+                                  const parsed = parseNocItem(raw);
+                                  return (
+                                    <div
+                                      key={raw}
+                                      title={raw}
+                                      className="flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/[0.06] px-2 py-0.5 text-xs"
+                                    >
+                                      {parsed.nocCode && (
+                                        <span className="shrink-0 rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-foreground">
+                                          {parsed.nocCode}
+                                        </span>
+                                      )}
+                                      {parsed.title && (
+                                        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                                          {parsed.title}
+                                        </span>
+                                      )}
+                                      {parsed.teer !== undefined && (
+                                        <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                          TEER {parsed.teer}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {remainingMatchedCount > 0 && (
+                                  <span className="block text-[11px] font-medium text-accent">
+                                    +{remainingMatchedCount} more
+                                  </span>
+                                )}
+                              </div>
+                            )
+                          ) : scopeLabel ? (
+                            <Badge
+                              variant="secondary"
+                              className="gap-1 whitespace-nowrap font-normal tabular-nums"
+                            >
+                              <Briefcase className="h-3 w-3 shrink-0" aria-hidden />
+                              {scopeLabel}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell className="text-center">
                           <Button
@@ -1242,6 +1291,7 @@ export function DrawTracker2Client({
           if (!isOpen) {
             setSelectedDraw(null);
             setSelectedRowKey(null);
+            setSheetNocQuery("");
           }
         }}
       >
@@ -1286,26 +1336,6 @@ export function DrawTracker2Client({
                   </div>
                 </div>
 
-                <div className="rounded-md bg-muted/40 px-3 py-2 text-xs">
-                  <p className="font-medium text-foreground">
-                    NOC / Occupations / TEER
-                    {selectedDraw.matchedNocs.length > 1
-                      ? ` (${selectedDraw.matchedNocs.length})`
-                      : ""}
-                  </p>
-                  {selectedDraw.matchedNocs.length > 1 ? (
-                    <ul className="mt-1.5 max-h-40 list-disc space-y-1 overflow-y-auto pl-4 leading-relaxed text-muted-foreground">
-                      {selectedDraw.matchedNocs.map((noc) => (
-                        <li key={noc}>{noc}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-1 leading-relaxed text-muted-foreground">
-                      {selectedDraw["NOC/Other"] || "Not specified"}
-                    </p>
-                  )}
-                </div>
-
                 <Button variant="outline" size="sm" className="w-fit" asChild>
                   <Link
                     href={selectedDraw.URL}
@@ -1318,11 +1348,113 @@ export function DrawTracker2Client({
                 </Button>
               </SheetHeader>
               <ScrollArea className="flex-1 px-6 py-5">
-                <DrawDetailsBody
-                  draw={selectedDraw}
-                  loadingDetails={loadingDetails}
-                  details={details}
-                />
+                <div className="space-y-5">
+                  <div className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 font-medium text-foreground">
+                        <span>
+                          Eligible Occupations / NOCs
+                          {panelOccupations.length > 0
+                            ? ` (${panelOccupations.length})`
+                            : ""}
+                        </span>
+                        {loadingDetails &&
+                          drawOccupationsById[selectedDraw.id] === undefined && (
+                            <Loader2
+                              className="h-3 w-3 animate-spin text-muted-foreground"
+                              aria-label="Loading full occupation list"
+                            />
+                          )}
+                      </p>
+                      {panelOccupations.length > 5 && sheetNocQuery.trim() && (
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                          {filteredSheetNocs.length} shown
+                        </span>
+                      )}
+                    </div>
+                    {panelOccupations.length > 5 && (
+                      <div className="relative mt-2">
+                        <Search
+                          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                          aria-hidden
+                        />
+                        <Input
+                          value={sheetNocQuery}
+                          onChange={(e) => setSheetNocQuery(e.target.value)}
+                          placeholder="Search occupations in this draw…"
+                          aria-label="Search occupations in this draw"
+                          className="h-8 bg-background pl-8 pr-7 text-xs"
+                          autoComplete="off"
+                        />
+                        {sheetNocQuery.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSheetNocQuery("")}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                            aria-label="Clear occupation search"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {panelOccupations.length > 0 ? (
+                      filteredSheetNocs.length > 0 ? (
+                        <ul className="mt-2.5 space-y-1.5">
+                          {filteredSheetNocs.map((noc) => {
+                            const parsed = parseNocItem(noc);
+                            const isMatch =
+                              Boolean(activeSearchTerm) &&
+                              noc.toLowerCase().includes(activeSearchTerm);
+                            return (
+                              <li
+                                key={noc}
+                                className={cn(
+                                  "flex items-start gap-2 rounded-md border px-2.5 py-1.5",
+                                  isMatch
+                                    ? "border-accent/40 bg-accent/[0.08]"
+                                    : "border-border/60 bg-background/80"
+                                )}
+                              >
+                                {parsed.nocCode && (
+                                  <span className="mt-0.5 shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none text-secondary-foreground">
+                                    {parsed.nocCode}
+                                  </span>
+                                )}
+                                {parsed.title && (
+                                  <span className="min-w-0 flex-1 leading-snug text-foreground">
+                                    {parsed.title}
+                                  </span>
+                                )}
+                                {parsed.teer !== undefined && (
+                                  <span className="mt-0.5 shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                    TEER {parsed.teer}
+                                  </span>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-muted-foreground">
+                          No occupations match &ldquo;{sheetNocQuery.trim()}&rdquo;.
+                        </p>
+                      )
+                    ) : (
+                      <p className="mt-1 leading-relaxed text-muted-foreground">
+                        {selectedDraw["NOC/Other"] || "Not specified"}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="border-t pt-5">
+                    <DrawDetailsBody
+                      draw={selectedDraw}
+                      loadingDetails={loadingDetails}
+                      details={details}
+                    />
+                  </div>
+                </div>
               </ScrollArea>
             </>
           )}

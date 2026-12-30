@@ -210,8 +210,8 @@ function ScoreSummary({
   return (
     <Card className="border-primary/40 bg-primary/5">
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">Your EOI score</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] sm:text-base font-medium text-foreground">Your EOI score</CardTitle>
+        <CardDescription className="text-xs sm:text-[13px]">
           {saved
             ? "Saved to Dashboard as OWPS Score (AI). Restart will not remove that saved score."
             : "Not on your Dashboard until you save. Restart only clears this interview."}
@@ -219,7 +219,7 @@ function ScoreSummary({
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <p className="text-3xl font-bold">
+          <p className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground tabular-nums">
             {result.totalScore}
             <span className="ml-2 text-base font-normal text-muted-foreground">
               / {displayMaxScore}
@@ -461,7 +461,7 @@ export function OwpsAiInterviewChat() {
                     <Bot className="h-4 w-4" />
                   </AvatarFallback>
                 </Avatar>
-                <p className="text-base font-medium leading-relaxed">{progress.currentLabel}</p>
+                <p className="text-sm font-medium leading-relaxed">{progress.currentLabel}</p>
               </div>
 
                 {liveHelp.length > 0 && (

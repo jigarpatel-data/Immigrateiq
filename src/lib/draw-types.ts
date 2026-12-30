@@ -11,6 +11,7 @@ export const DrawFieldsSchema = z.object({
   URL: z.string().url(),
   Details: z.string().optional(),
   Notes: z.string().optional(),
+  matchedNocs: z.array(z.string()).optional(),
 });
 
 export type Draw = z.infer<typeof DrawFieldsSchema> & { id: string };

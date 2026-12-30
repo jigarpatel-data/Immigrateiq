@@ -79,8 +79,8 @@ export function CrsScoreAssistantChat({
           aria-label="CRS score assistant"
         >
           <div className="relative shrink-0 border-b px-4 py-3 pr-12">
-            <div className="flex items-center gap-2 text-base font-semibold">
-              <Bot className="h-5 w-5" />
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <Bot className="h-4 w-4 text-accent/90" />
               CRS score assistant
             </div>
             <p className="mt-1 text-xs text-muted-foreground">

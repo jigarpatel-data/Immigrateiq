@@ -34,8 +34,10 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useState, useEffect } from "react";
-import { Loader2, User, ExternalLink, ShieldCheck } from "lucide-react";
+import { Loader2, User, ExternalLink, ShieldCheck, Check } from "lucide-react";
 import { withAuth, useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/components/theme-provider";
+import { cn } from "@/lib/utils";
 import { handleProfileUpdate } from "@/lib/auth";
 import { getCheckoutUrl, getPortalUrl } from "@/lib/stripe";
 import { db, app } from "@/lib/firebase";
@@ -47,21 +49,21 @@ const profileSchema = z.object({
 });
 
 type Subscription = {
-    status: 'active' | 'trialing' | 'past_due' | 'canceled';
-    current_period_end?: Timestamp | { seconds: number; nanoseconds: number } | number;
-    price?: { id?: string; unit_amount?: number; nickname?: string; product?: string };
-    prices?: Array<{ id?: string; unit_amount?: number; nickname?: string; product?: string }>;
-    items?: Array<{ price?: { id?: string; unit_amount?: number; nickname?: string; product?: string } }>;
-    product?: { name?: string } | string;
-    role?: string;
-    [key: string]: unknown;
+  status: 'active' | 'trialing' | 'past_due' | 'canceled';
+  current_period_end?: Timestamp | { seconds: number; nanoseconds: number } | number;
+  price?: { id?: string; unit_amount?: number; nickname?: string; product?: string };
+  prices?: Array<{ id?: string; unit_amount?: number; nickname?: string; product?: string }>;
+  items?: Array<{ price?: { id?: string; unit_amount?: number; nickname?: string; product?: string } }>;
+  product?: { name?: string } | string;
+  role?: string;
+  [key: string]: unknown;
 };
 
 type Payment = {
-    id: string;
-    created: Timestamp | { seconds: number; nanoseconds: number } | number;
-    amount: number;
-    status: string;
+  id: string;
+  created: Timestamp | { seconds: number; nanoseconds: number } | number;
+  amount: number;
+  status: string;
 };
 
 function inferPlanTier(subscription: Subscription | null): "basic" | "premium" | null {
@@ -122,6 +124,7 @@ function inferPlanTierFromCheckoutData(
 
 function ProfilePage() {
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
   const [checkoutTier, setCheckoutTier] = useState<"basic" | "premium" | null>(null);
@@ -134,7 +137,7 @@ function ProfilePage() {
   const [lastCheckoutSessionId, setLastCheckoutSessionId] = useState<string | null>(null);
   const [lastCheckoutError, setLastCheckoutError] = useState<string | null>(null);
   const [isSubscriptionLoading, setIsSubscriptionLoading] = useState(true);
-  
+
   const profileForm = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -149,17 +152,17 @@ function ProfilePage() {
         name: user.displayName ?? '',
         email: user.email ?? '',
       });
-      
+
       const subscriptionsRef = collection(db, 'customers', user.uid, 'subscriptions');
       const q = query(subscriptionsRef, where("status", "in", ["trialing", "active"]));
       const checkoutSessionsRef = collection(db, "customers", user.uid, "checkout_sessions");
 
       const unsubscribeSub = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
-            const subData = snapshot.docs[0].data() as Subscription;
-            setSubscription(subData);
+          const subData = snapshot.docs[0].data() as Subscription;
+          setSubscription(subData);
         } else {
-            setSubscription(null);
+          setSubscription(null);
         }
         setIsSubscriptionLoading(false);
       }, (error) => {
@@ -241,20 +244,20 @@ function ProfilePage() {
     const { error } = await handleProfileUpdate({ displayName: values.name });
 
     if (error) {
-        toast({
-            variant: "destructive",
-            title: "Error updating profile",
-            description: error,
-        });
+      toast({
+        variant: "destructive",
+        title: "Error updating profile",
+        description: error,
+      });
     } else {
-        toast({
-            title: "Profile Updated",
-            description: "Your personal information has been saved.",
-        });
+      toast({
+        title: "Profile Updated",
+        description: "Your personal information has been saved.",
+      });
     }
     setLoading(false);
   };
-  
+
   const startCheckout = async (tier: "basic" | "premium") => {
     if (!app) {
       toast({
@@ -364,137 +367,240 @@ function ProfilePage() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-            <Card>
-              <Form {...profileForm}>
-                <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
-                  <CardHeader>
-                      <CardTitle>Personal Information</CardTitle>
-                      <CardDescription>Update your name and view your email.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <FormField
-                      control={profileForm.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Your Name" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={profileForm.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center gap-2">
-                            <FormLabel>Email</FormLabel>
-                            {user.emailVerified && (
-                                <div className="flex items-center gap-1 text-sm text-green-600">
-                                    <ShieldCheck className="h-4 w-4" />
-                                    <span>Verified</span>
-                                </div>
-                            )}
-                          </div>
-                          <FormControl>
-                            <Input type="email" placeholder="your@email.com" {...field} disabled />
-                          </FormControl>
-                           <FormDescription>You cannot change your email address.</FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                  <CardFooter className="border-t px-6 py-4">
-                    <Button type="submit" disabled={loading}>
-                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Save Changes
-                    </Button>
-                  </CardFooter>
-                </form>
-              </Form>
-            </Card>
-
-            <Card>
+          <Card>
+            <Form {...profileForm}>
+              <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
                 <CardHeader>
-                    <CardTitle>Subscription</CardTitle>
-                    <CardDescription>Manage your plan and billing details.</CardDescription>
+                  <CardTitle>Personal Information</CardTitle>
+                  <CardDescription>Update your name and view your email.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    {isSubscriptionLoading ? (
-                        <div className="flex items-center justify-center">
-                            <Loader2 className="h-6 w-6 animate-spin" />
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="font-semibold">Current Plan</p>
-                                    <p className="text-muted-foreground">{currentPlanText}</p>
-                                </div>
-                                {!subscription && (
-                                    <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                                      <Button
-                                        disabled={isCheckoutLoading}
-                                        onClick={() => void startCheckout("premium")}
-                                      >
-                                        {isCheckoutLoading && checkoutTier === "premium" ? (
-                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        ) : null}
-                                        Subscribe to Premium ($5/mo)
-                                      </Button>
-                                    </div>
-                                )}
-                                {subscription && currentTier === "basic" && (
-                                  <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                                    <Button
-                                      disabled={isPortalLoading}
-                                      onClick={() => void onManageBilling()}
-                                    >
-                                      {isPortalLoading ? (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                      ) : null}
-                                      Upgrade to Premium
-                                    </Button>
-                                  </div>
-                                )}
-                            </div>
-                            {nextBillingDate && (
-                                <div className="flex items-center justify-between pt-4 border-t">
-                                     <div>
-                                        <p className="font-semibold">Next Billing Date</p>
-                                        <p className="text-muted-foreground">{nextBillingDate}</p>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
+                <CardContent className="space-y-4">
+                  <FormField
+                    control={profileForm.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Your Name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
                     )}
+                  />
+                  <FormField
+                    control={profileForm.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center gap-2">
+                          <FormLabel>Email</FormLabel>
+                          {user.emailVerified && (
+                            <div className="flex items-center gap-1 text-sm text-green-600">
+                              <ShieldCheck className="h-4 w-4" />
+                              <span>Verified</span>
+                            </div>
+                          )}
+                        </div>
+                        <FormControl>
+                          <Input type="email" placeholder="your@email.com" {...field} disabled />
+                        </FormControl>
+                        <FormDescription>You cannot change your email address.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </CardContent>
-                 {subscription && !isSubscriptionLoading && (
-                    <CardFooter className="border-t px-6 py-4">
-                        <Button onClick={onManageBilling} disabled={isPortalLoading} variant="outline">
-                            {isPortalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}
-                            Manage Billing in Stripe
+                <CardFooter className="border-t px-6 py-4">
+                  <Button type="submit" disabled={loading}>
+                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
+                  </Button>
+                </CardFooter>
+              </form>
+            </Form>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Subscription</CardTitle>
+              <CardDescription>Manage your plan and billing details.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isSubscriptionLoading ? (
+                <div className="flex items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold">Current Plan</p>
+                      <p className="text-muted-foreground">{currentPlanText}</p>
+                    </div>
+                    {!subscription && (
+                      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                        <Button
+                          disabled={isCheckoutLoading}
+                          onClick={() => void startCheckout("premium")}
+                        >
+                          {isCheckoutLoading && checkoutTier === "premium" ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : null}
+                          Subscribe to Premium ($5/mo)
                         </Button>
-                    </CardFooter>
-                 )}
-            </Card>
+                      </div>
+                    )}
+                    {subscription && currentTier === "basic" && (
+                      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                        <Button
+                          disabled={isPortalLoading}
+                          onClick={() => void onManageBilling()}
+                        >
+                          {isPortalLoading ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : null}
+                          Upgrade to Premium
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  {nextBillingDate && (
+                    <div className="flex items-center justify-between pt-4 border-t">
+                      <div>
+                        <p className="font-semibold">Next Billing Date</p>
+                        <p className="text-muted-foreground">{nextBillingDate}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+            {subscription && !isSubscriptionLoading && (
+              <CardFooter className="border-t px-6 py-4">
+                <Button onClick={onManageBilling} disabled={isPortalLoading} variant="outline">
+                  {isPortalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}
+                  Manage Billing in Stripe
+                </Button>
+              </CardFooter>
+            )}
+          </Card>
         </div>
         <div className="space-y-6">
-              <Card className="text-center">
-                <CardHeader>
-                  <Avatar className="mx-auto h-24 w-24 mb-4">
-                    <AvatarFallback className="bg-muted">
-                        <User className="h-12 w-12 text-muted-foreground" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <CardTitle>{user.displayName ?? "User"}</CardTitle>
-                  <CardDescription>{user.email}</CardDescription>
-                </CardHeader>
-              </Card>
+          <Card className="text-center">
+            <CardHeader>
+              <Avatar className="mx-auto h-24 w-24 mb-4">
+                <AvatarFallback className="bg-muted">
+                  <User className="h-12 w-12 text-muted-foreground" />
+                </AvatarFallback>
+              </Avatar>
+              <CardTitle>{user.displayName ?? "User"}</CardTitle>
+              <CardDescription>{user.email}</CardDescription>
+            </CardHeader>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Appearance</CardTitle>
+              <CardDescription>
+                Switch anytime between Pistachio &amp; Deep Forest, Warm Stone + Crimson, and Classic Dark.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setTheme("editorial")}
+                className={cn(
+                  "w-full rounded-xl border p-3.5 text-left transition-colors",
+                  theme === "editorial"
+                    ? "border-accent bg-accent/5 ring-1 ring-accent/30"
+                    : "border-border hover:bg-muted/60"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-6 w-6 overflow-hidden rounded-full border border-border">
+                      <span className="h-full w-1/2 bg-[#F5F7F2]" />
+                      <span className="h-full w-1/2 bg-[#1A261E]" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Pistachio &amp; Deep Forest
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Pale pistachio, serif headings &amp; deep forest
+                      </p>
+                    </div>
+                  </div>
+                  {theme === "editorial" && (
+                    <Check className="h-4 w-4 shrink-0 text-accent" />
+                  )}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTheme("maple")}
+                className={cn(
+                  "w-full rounded-xl border p-3.5 text-left transition-colors",
+                  theme === "maple"
+                    ? "border-accent bg-accent/5 ring-1 ring-accent/30"
+                    : "border-border hover:bg-muted/60"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-6 w-6 overflow-hidden rounded-full border border-border">
+                      <span className="h-full w-1/2 bg-[#FAF9F6]" />
+                      <span className="h-full w-1/2 bg-[#C8102E]" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Warm Stone + Crimson
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Warm stone canvas, navy anchor &amp; maple crimson logo
+                      </p>
+                    </div>
+                  </div>
+                  {theme === "maple" && (
+                    <Check className="h-4 w-4 shrink-0 text-accent" />
+                  )}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTheme("dark")}
+                className={cn(
+                  "w-full rounded-xl border p-3.5 text-left transition-colors",
+                  theme === "dark"
+                    ? "border-accent bg-accent/10 ring-1 ring-accent/30"
+                    : "border-border hover:bg-muted/60"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-6 w-6 overflow-hidden rounded-full border border-border">
+                      <span className="h-full w-1/2 bg-[#0D0C0E]" />
+                      <span className="h-full w-1/2 bg-[#DDAEC6]" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Classic Dark
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Original near-black &amp; lavender theme
+                      </p>
+                    </div>
+                  </div>
+                  {theme === "dark" && (
+                    <Check className="h-4 w-4 shrink-0 text-accent" />
+                  )}
+                </div>
+              </button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

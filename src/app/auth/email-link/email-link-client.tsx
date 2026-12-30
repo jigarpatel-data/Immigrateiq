@@ -17,6 +17,7 @@ import {
 } from "@/lib/auth";
 import { setSessionCookie } from "@/lib/session";
 import { getCheckoutUrl } from "@/lib/stripe";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type Status = "loading" | "needs-info" | "error" | "complete";
 
@@ -164,10 +165,13 @@ export function EmailLinkClient() {
   };
 
   return (
-    <div className="flex items-center justify-center w-full min-h-screen bg-sidebar-background text-sidebar-foreground p-8">
-      <div className="w-full max-w-md rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-5">
+    <div className="relative flex items-center justify-center w-full min-h-screen bg-background editorial-grid-bg dark:bg-sidebar-background dark:bg-none text-foreground dark:text-sidebar-foreground p-6 sm:p-8">
+      <div className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6">
+        <ThemeToggle compact />
+      </div>
+      <div className="w-full max-w-md rounded-2xl border bg-card text-card-foreground editorial-card-surface p-6 sm:p-8 space-y-5">
         <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold">Complete sign-in</h1>
+          <h1 className="font-serif text-3xl font-normal tracking-[-0.02em] dark:font-body dark:text-2xl dark:font-bold">Complete sign-in</h1>
           <p className="text-sm text-muted-foreground">{message}</p>
         </div>
 

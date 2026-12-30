@@ -335,9 +335,9 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
     <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
       {showSignupTabs ? (
         <div className="w-full">
-          <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+          <div className="rounded-2xl border bg-card text-card-foreground editorial-card-surface p-6 sm:p-8">
             {checkoutBannerMessage && (
-              <div className="mb-4 text-center text-sm p-3 bg-muted rounded-md text-muted-foreground">
+              <div className="mb-4 text-center text-sm p-3 bg-muted rounded-xl text-muted-foreground">
                 <p>{checkoutBannerMessage}</p>
               </div>
             )}
@@ -407,7 +407,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">Or sign up with</span>
+                <span className="bg-card px-2 text-muted-foreground font-mono tracking-[0.14em] dark:font-body dark:tracking-normal">Or sign up with</span>
               </div>
             </div>
             <Button variant="outline" className="w-full" onClick={onGoogleSignIn} disabled={loading}>
@@ -421,7 +421,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         </div>
       ) : (
         <div className="w-full">
-          <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+          <div className="rounded-2xl border bg-card text-card-foreground editorial-card-surface p-6 sm:p-8">
             <Form {...loginForm}>
               <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                 <FormField
@@ -480,7 +480,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                <span className="bg-card px-2 text-muted-foreground font-mono tracking-[0.14em] dark:font-body dark:tracking-normal">Or continue with</span>
               </div>
             </div>
             <Button variant="outline" className="w-full" onClick={onGoogleSignIn} disabled={loading}>

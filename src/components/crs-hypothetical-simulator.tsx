@@ -193,7 +193,7 @@ export function CrsHypotheticalSimulator({
           </p>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hypo-test-type" className="text-xs">
+            <Label htmlFor="hypo-test-type" className="text-xs font-medium text-muted-foreground">
               Language test
             </Label>
             <Select
@@ -229,8 +229,8 @@ export function CrsHypotheticalSimulator({
                 return o;
               });
               return (
-                <div key={mod} className="space-y-1">
-                  <Label htmlFor={`hypo-${mod}`} className="text-xs">
+                <div key={mod} className="space-y-1.5">
+                  <Label htmlFor={`hypo-${mod}`} className="text-xs font-medium text-muted-foreground">
                     {mod.charAt(0).toUpperCase() + mod.slice(1)}
                   </Label>
                   <Select
@@ -302,7 +302,7 @@ export function CrsHypotheticalSimulator({
               <span className="text-muted-foreground">
                 With these scores, your CRS would be:{" "}
               </span>
-              <span className="text-primary tabular-nums">{hypoResult.total_crs}</span>
+              <span className="font-medium text-foreground tabular-nums">{hypoResult.total_crs}</span>
               {diff !== 0 && (
                 <span className={diff > 0 ? "text-green-600" : "text-destructive"}>
                   {" "}

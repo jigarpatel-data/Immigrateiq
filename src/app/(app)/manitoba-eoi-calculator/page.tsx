@@ -215,17 +215,17 @@ function BreakdownItem({
         }`}
     >
       <span
-        className={`text-sm ${indented ? "text-muted-foreground/90" : "font-medium text-foreground"
+        className={`text-sm ${indented ? "font-normal text-muted-foreground" : "font-normal text-foreground/90"
           }`}
       >
         {label}
       </span>
       <span
         className={`tabular-nums text-sm ${riskBadge && points < 0
-          ? "font-semibold text-destructive"
+          ? "font-medium text-destructive"
           : indented
-            ? "text-muted-foreground"
-            : "font-semibold text-foreground"
+            ? "font-normal text-muted-foreground"
+            : "font-medium text-foreground"
           }`}
       >
         {formatted}
@@ -253,7 +253,7 @@ function FieldSelect<T extends string>({
     <div className="space-y-2">
       {label ? (
         <div className="flex items-center gap-1.5">
-          <Label className="text-base font-semibold text-primary leading-relaxed">
+          <Label className="text-sm font-normal text-foreground/90 leading-snug">
             {label}
           </Label>
           {tooltip ? (
@@ -280,7 +280,7 @@ function FieldSelect<T extends string>({
         value={value || "select"}
         onValueChange={(v) => onChange(v === "select" ? "" : (v as T))}
       >
-        <SelectTrigger className="h-11 text-base">
+        <SelectTrigger className="h-10 text-sm">
           <SelectValue placeholder="Select..." />
         </SelectTrigger>
         <SelectContent>
@@ -292,7 +292,7 @@ function FieldSelect<T extends string>({
           ))}
         </SelectContent>
       </Select>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground leading-relaxed">{hint}</p> : null}
     </div>
   );
 }
@@ -325,10 +325,10 @@ function YesNoRow({
     >
       <div className="space-y-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Label id={id} className="text-sm font-semibold text-foreground">
+          <Label id={id} className="text-sm font-normal text-foreground leading-snug">
             {label}
           </Label>
-          <Badge variant={badgeVariant} className="text-xs font-medium tabular-nums">
+          <Badge variant={badgeVariant} className="text-xs font-normal tabular-nums">
             {pointsBadge}
           </Badge>
           {tooltip ? (
@@ -939,7 +939,7 @@ function ManitobaUnifiedCalculatorContent() {
   const swo = result.swoEligibility;
 
   const renderSectionBadge = (points: number, max: number) => (
-    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal tabular-nums text-muted-foreground">
       {hasCalculated ? `${points} / ${max} pts` : `Max ${max} pts`}
     </span>
   );
@@ -977,12 +977,12 @@ function ManitobaUnifiedCalculatorContent() {
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="space-y-1 min-w-0">
-            <span className="text-sm font-semibold text-foreground block leading-snug">
+            <span className="text-sm font-medium text-foreground block leading-snug">
               {opt.label}
             </span>
             <Badge
               variant={isNone ? "destructive" : isDemand ? "secondary" : "outline"}
-              className="text-[11px] font-medium"
+              className="text-[11px] font-normal"
             >
               {isNone ? "Ineligible" : opt.category}
             </Badge>
@@ -991,14 +991,14 @@ function ManitobaUnifiedCalculatorContent() {
             {isSwo && !isNone && (
               <Badge
                 variant="outline"
-                className="text-[11px] font-medium tabular-nums"
+                className="text-[11px] font-normal tabular-nums"
               >
                 SWO +{swoPts}
               </Badge>
             )}
             <Badge
               variant={selected ? "secondary" : "outline"}
-              className="text-xs font-medium tabular-nums"
+              className="text-xs font-normal tabular-nums"
             >
               {opt.points > 0 ? (isSwo ? `EOI +${opt.points}` : `+${opt.points} pts`) : "0 pts"}
             </Badge>
@@ -1016,11 +1016,11 @@ function ManitobaUnifiedCalculatorContent() {
       {/* ─── Header & How MPNP Works ───────────────────────────────────────── */}
       <div className="space-y-4">
         <div className="space-y-2">
-          <p className="max-w-3xl text-muted-foreground text-base leading-relaxed">
+          <p className="max-w-3xl text-sm text-muted-foreground leading-relaxed">
             Manitoba&apos;s Skilled Worker PNP is a two-step filter: first confirm you
-            meet the <strong className="text-foreground">entry eligibility gate</strong>{" "}
+            meet the <span className="font-medium text-foreground">entry eligibility gate</span>{" "}
             for your lane, then calculate your{" "}
-            <strong className="text-foreground">1,000-point EOI ranking score</strong>{" "}
+            <span className="font-medium text-foreground">1,000-point EOI ranking score</span>{" "}
             to enter the pool for draws (
             <a
               href={MB_EOI_OFFICIAL_URL}
@@ -1050,7 +1050,7 @@ function ManitobaUnifiedCalculatorContent() {
       {/* ─── Pathway Selection ──────────────────────────────────────────────── */}
       <Card className="shadow-sm rounded-2xl border-primary/40">
         <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
-          <CardTitle className="text-lg font-semibold text-primary">
+          <CardTitle className="text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
             How are you applying?
           </CardTitle>
         </CardHeader>
@@ -1084,19 +1084,22 @@ function ManitobaUnifiedCalculatorContent() {
                       >
                         <Icon className="h-5 w-5" aria-hidden />
                       </span>
-                      <span className="text-base font-semibold text-foreground leading-snug">
+                      <span className="text-sm font-medium text-foreground leading-snug">
                         {opt.title}
                       </span>
                     </div>
                     <Badge
                       variant={selected ? "secondary" : "outline"}
-                      className="text-[11px] font-medium shrink-0"
+                      className="text-[11px] font-normal shrink-0"
                     >
                       {opt.badge}
                     </Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
+                  <p className="text-xs sm:text-[13px] text-foreground/85 leading-relaxed">
                     {opt.summary}
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {opt.requirement}
                   </p>
                 </button>
               );
@@ -1112,8 +1115,8 @@ function ManitobaUnifiedCalculatorContent() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <Languages className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <Languages className="h-4 w-4 shrink-0 text-accent/90" />
                   Language Proficiency
                   <SectionTooltip
                     label="Language scoring info"
@@ -1153,8 +1156,8 @@ function ManitobaUnifiedCalculatorContent() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <Calendar className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <Calendar className="h-4 w-4 shrink-0 text-accent/90" />
                   Age
                 </CardTitle>
                 {renderSectionBadge(b.ageTotal, MB_EOI_SECTION_MAX.age)}
@@ -1179,8 +1182,8 @@ function ManitobaUnifiedCalculatorContent() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <Briefcase className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <Briefcase className="h-4 w-4 shrink-0 text-accent/90" />
                   Work Experience (past 5 years)
                   <SectionTooltip
                     label="Work experience info"
@@ -1227,8 +1230,8 @@ function ManitobaUnifiedCalculatorContent() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <GraduationCap className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <GraduationCap className="h-4 w-4 shrink-0 text-accent/90" />
                   Education
                   <SectionTooltip
                     label="Education info"
@@ -1257,8 +1260,8 @@ function ManitobaUnifiedCalculatorContent() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <MapPin className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <MapPin className="h-4 w-4 shrink-0 text-accent/90" />
                   Manitoba Connection
                   <SectionTooltip
                     label="Adaptability and connection info"
@@ -1278,7 +1281,7 @@ function ManitobaUnifiedCalculatorContent() {
                 className="space-y-4"
               >
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     {isSwo
                       ? "Manitoba Invitation (500 EOI · 20 SWO)"
                       : "Manitoba Demand (500 pts)"}
@@ -1292,7 +1295,7 @@ function ManitobaUnifiedCalculatorContent() {
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     {isSwo
                       ? "Manitoba Support & Experience (up to 200 EOI · up to 20 SWO)"
                       : "Other Connections to Manitoba (up to 200 pts)"}
@@ -1336,8 +1339,8 @@ function ManitobaUnifiedCalculatorContent() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <ShieldAlert className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-accent/90" />
                   Risk Assessment (ties to other provinces)
                   <SectionTooltip label="Risk assessment info" content={RISK_TOOLTIP} />
                 </CardTitle>
@@ -1445,7 +1448,7 @@ function ManitobaUnifiedCalculatorContent() {
         <div className="space-y-6">
           <Card className="border-primary/50 rounded-2xl shadow-sm">
           <CardHeader className="px-6 pt-6 sm:px-8 sm:pt-8">
-            <CardTitle className="text-lg font-semibold text-primary">
+            <CardTitle className="text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
               Your Manitoba PNP Results ({result.pathway === "swm" ? "SWM" : "SWO"})
             </CardTitle>
           </CardHeader>
@@ -1454,7 +1457,7 @@ function ManitobaUnifiedCalculatorContent() {
             {result.pathway === "swo" && swo ? (
               swo.isEligible ? (
                 <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-sm">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-medium text-sm">
                     <CheckCircle2 className="h-5 w-5 shrink-0" />
                     <span>
                       SWO Eligible ({swo.totalScore} / {MB_SWO_MAX_SCORE})
@@ -1473,7 +1476,7 @@ function ManitobaUnifiedCalculatorContent() {
               ) : (
                 <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
+                    <div className="flex items-center gap-2 text-destructive font-medium text-sm">
                       <AlertTriangle className="h-5 w-5 shrink-0" />
                       <span>
                         Not SWO Eligible ({swo.totalScore} / {MB_SWO_MAX_SCORE})
@@ -1505,7 +1508,7 @@ function ManitobaUnifiedCalculatorContent() {
               )
             ) : result.pathway === "swm" && result.warnings.length > 0 ? (
               <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
+                <div className="flex items-center gap-2 text-destructive font-medium text-sm">
                   <AlertTriangle className="h-5 w-5 shrink-0" />
                   <span>Eligibility Warning</span>
                 </div>
@@ -1519,11 +1522,11 @@ function ManitobaUnifiedCalculatorContent() {
 
             {/* EOI Pool Ranking Score (Hero) */}
             <div className="text-center space-y-3 pt-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 1,000-Point EOI Ranking Score
               </p>
               <div>
-                <p className="text-5xl font-bold text-primary tabular-nums">
+                <p className="text-4xl sm:text-5xl font-semibold tracking-tight text-foreground tabular-nums">
                   {result.totalScore}
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -1573,7 +1576,7 @@ function ManitobaUnifiedCalculatorContent() {
             {/* Advisories */}
             {result.advisories.length > 0 && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-semibold text-sm">
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-medium text-sm">
                   <Info className="h-4 w-4 shrink-0" />
                   <span>Important Program Notes</span>
                 </div>
@@ -1587,7 +1590,7 @@ function ManitobaUnifiedCalculatorContent() {
 
             {/* EOI 1,000-Point Ranking Breakdown */}
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pb-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground pb-1">
                 EOI 1,000-Point Ranking Breakdown
               </p>
               <BreakdownItem
@@ -1696,7 +1699,7 @@ function ManitobaUnifiedCalculatorContent() {
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <CardTitle className="text-lg font-semibold text-primary">
+                  <CardTitle className="text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
                     SWO 100-Point Eligibility Breakdown
                   </CardTitle>
                   <CardDescription>
@@ -1781,8 +1784,8 @@ function ManitobaUnifiedCalculatorContent() {
                 className="flex w-full items-center justify-between gap-3 text-left"
               >
                 <div className="space-y-1">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-primary">
-                    <FileText className="h-4 w-4 text-accent" />
+                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <FileText className="h-4 w-4 shrink-0 text-accent/90" />
                     Official MPNP Points Grids Reference (EOI 1,000 + SWO 100)
                   </CardTitle>
                   <CardDescription>
@@ -1800,7 +1803,7 @@ function ManitobaUnifiedCalculatorContent() {
           <CollapsibleContent>
             <CardContent className="space-y-6 px-6 pb-6 sm:px-8 sm:pb-8 pt-0">
               <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   1. EOI Ranking Points Grid (1,000 Points — All Skilled Workers)
                 </h3>
                 <div className="rounded-lg border overflow-x-auto">
@@ -1818,7 +1821,7 @@ function ManitobaUnifiedCalculatorContent() {
                           <TableCell className="align-top text-xs font-medium">
                             {row.factor}
                           </TableCell>
-                          <TableCell className="align-top text-xs text-right tabular-nums font-semibold">
+                          <TableCell className="align-top text-xs text-right tabular-nums font-medium">
                             {row.max}
                           </TableCell>
                           <TableCell className="align-top text-xs text-muted-foreground space-y-1">
@@ -1832,7 +1835,7 @@ function ManitobaUnifiedCalculatorContent() {
                         <TableCell className="text-xs font-semibold">
                           Maximum Total
                         </TableCell>
-                        <TableCell className="text-xs text-right tabular-nums font-bold">
+                        <TableCell className="text-xs text-right tabular-nums font-medium">
                           {MB_EOI_MAX_SCORE}
                         </TableCell>
                         <TableCell className="text-xs font-medium text-foreground">
@@ -1846,7 +1849,7 @@ function ManitobaUnifiedCalculatorContent() {
               </div>
 
               <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   2. SWO Baseline Eligibility Grid (100 Points — Skilled Worker Overseas)
                 </h3>
                 <div className="rounded-lg border overflow-x-auto">
@@ -1864,7 +1867,7 @@ function ManitobaUnifiedCalculatorContent() {
                           <TableCell className="align-top text-xs font-medium">
                             {row.factor}
                           </TableCell>
-                          <TableCell className="align-top text-xs text-right tabular-nums font-semibold">
+                          <TableCell className="align-top text-xs text-right tabular-nums font-medium">
                             {row.max}
                           </TableCell>
                           <TableCell className="align-top text-xs text-muted-foreground space-y-1">
@@ -1876,7 +1879,7 @@ function ManitobaUnifiedCalculatorContent() {
                       ))}
                       <TableRow>
                         <TableCell className="text-xs font-semibold">Total</TableCell>
-                        <TableCell className="text-xs text-right tabular-nums font-bold">
+                        <TableCell className="text-xs text-right tabular-nums font-medium">
                           {MB_SWO_MAX_SCORE}
                         </TableCell>
                         <TableCell className="text-xs font-medium text-foreground">

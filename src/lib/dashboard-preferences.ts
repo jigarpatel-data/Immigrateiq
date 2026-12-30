@@ -17,6 +17,8 @@ export type DashboardCardPreferences = {
   showBcSkillsImmigration: boolean;
   showBcEntrepreneurBase: boolean;
   showManitobaEoi: boolean;
+  showSaskatchewanSinp: boolean;
+  showAlbertaEoi: boolean;
 };
 
 const DEFAULT_PREFERENCES: DashboardCardPreferences = {
@@ -27,6 +29,8 @@ const DEFAULT_PREFERENCES: DashboardCardPreferences = {
   showBcSkillsImmigration: true,
   showBcEntrepreneurBase: true,
   showManitobaEoi: true,
+  showSaskatchewanSinp: true,
+  showAlbertaEoi: true,
 };
 
 const DOC_ID = "cards";
@@ -74,6 +78,8 @@ export function subscribeDashboardPreferences(
         showBcSkillsImmigration: data?.showBcSkillsImmigration ?? true,
         showBcEntrepreneurBase: data?.showBcEntrepreneurBase ?? true,
         showManitobaEoi: data?.showManitobaEoi ?? true,
+        showSaskatchewanSinp: data?.showSaskatchewanSinp ?? true,
+        showAlbertaEoi: data?.showAlbertaEoi ?? true,
       });
     },
     (err) => {

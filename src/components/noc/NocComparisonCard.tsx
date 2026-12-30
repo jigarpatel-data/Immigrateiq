@@ -12,13 +12,13 @@ function normalizeTeer(teer: NocComparisonItem["teer"]): 0 | 1 | 2 | 3 | 4 | 5 {
 
 function teerBadgeClasses(teer: 0 | 1 | 2 | 3 | 4 | 5) {
   if (teer <= 3) return "bg-accent/15 text-accent";
-  return "bg-amber-500/10 text-amber-400";
+  return "bg-amber-500/10 text-amber-700 dark:text-amber-400";
 }
 
 function prBadge(eligible: boolean) {
   return eligible
-    ? { label: "PR Eligible", cls: "bg-emerald-500/10 text-emerald-400" }
-    : { label: "Not PR Eligible", cls: "bg-red-500/10 text-red-400" };
+    ? { label: "PR Eligible", cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" }
+    : { label: "Not PR Eligible", cls: "bg-red-500/10 text-red-700 dark:text-red-400" };
 }
 
 const TEER_LABELS: Record<0 | 1 | 2 | 3 | 4 | 5, string> = {
@@ -109,12 +109,12 @@ export function NocComparisonCard({ data }: Props) {
               <CompareRow
                 label="PR note"
                 a={
-                  <p className={cn("text-xs leading-relaxed", itemA.pr_eligible ? "text-emerald-400" : "text-amber-400")}>
+                  <p className={cn("text-xs leading-relaxed", itemA.pr_eligible ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
                     {itemA.pr_note || "-"}
                   </p>
                 }
                 b={
-                  <p className={cn("text-xs leading-relaxed", itemB.pr_eligible ? "text-emerald-400" : "text-amber-400")}>
+                  <p className={cn("text-xs leading-relaxed", itemB.pr_eligible ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
                     {itemB.pr_note || "-"}
                   </p>
                 }

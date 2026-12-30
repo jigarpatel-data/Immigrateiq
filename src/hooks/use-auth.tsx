@@ -50,6 +50,8 @@ const protectedPaths = [
     "/bc-entrepreneur-base-calculator",
     "/manitoba-swo-calculator",
     "/manitoba-eoi-calculator",
+    "/saskatchewan-sinp-calculator",
+    "/alberta-eoi-calculator",
     "/chatbot",
     "/faq",
     "/profile",

@@ -23,10 +23,17 @@ const buttonVariants = cva(
           "border border-accent/50 bg-accent/10 text-accent hover:bg-accent/15 hover:border-accent/70",
         /** Hex-style: thin muted border, transparent fill */
         hexOutline:
-          "border border-white/15 bg-transparent text-landing-muted hover:border-white/25 hover:bg-white/[0.03] hover:text-foreground",
+          "border border-border bg-transparent text-landing-muted hover:border-foreground/25 hover:bg-muted/60 hover:text-foreground dark:border-white/15 dark:hover:border-white/25 dark:hover:bg-white/[0.03]",
         /** Hex-style highlight CTA: luminous light border, soft dark fill */
         hexHighlight:
-          "border border-accent/70 bg-white/[0.04] text-foreground shadow-[0_0_20px_-8px_hsl(var(--accent)/0.55)] hover:bg-white/[0.07] hover:border-accent",
+          "border border-accent/70 bg-accent/10 text-foreground hover:bg-accent/15 hover:border-accent dark:bg-white/[0.04] dark:shadow-[0_0_20px_-8px_hsl(var(--accent)/0.55)] dark:hover:bg-white/[0.07]",
+        /** Editorial Warm Minimalism pill buttons */
+        editorialPrimary:
+          "rounded-full bg-anchor text-anchor-foreground hover:bg-anchor/90 shadow-sm",
+        editorialOutline:
+          "rounded-full border border-border bg-card text-foreground hover:bg-muted hover:border-foreground/25",
+        editorialInverted:
+          "rounded-full bg-anchor-foreground text-anchor hover:bg-anchor-foreground/90",
       },
       size: {
         default: "h-10 px-4 py-2",

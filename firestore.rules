@@ -68,6 +68,12 @@ service cloud.firestore {
       match /manitobaEoiScore/{docId} {
         allow read, write: if isOwner(uid);
       }
+      match /saskatchewanSinpScore/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+      match /albertaEoiScore/{docId} {
+        allow read, write: if isOwner(uid);
+      }
       match /ontarioIndemandScore/{docId} {
         allow read, write: if isOwner(uid);
       }

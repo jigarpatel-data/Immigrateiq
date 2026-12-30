@@ -22,7 +22,7 @@ function teerBadgeClasses(teer: 0 | 1 | 2 | 3 | 4 | 5): string {
 
 function confidenceBadgeClasses(pct: number): string {
   if (pct >= 60) return "bg-secondary border border-border/40 text-muted-foreground";
-  return "bg-red-500/8 border border-red-500/20 text-red-400/80";
+  return "bg-red-500/8 border border-red-500/20 text-red-700 dark:text-red-400/80";
 }
 
 function splitExplanationIntoLines(text: string): string[] {
@@ -263,7 +263,7 @@ export function NocResultCard({ data, streamReveal = true }: Props) {
 
       {/* Code-corrected warning */}
       {data.code_corrected ? (
-        <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-400">
+        <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-400">
           NOC code auto-corrected from database
         </div>
       ) : null}
@@ -379,7 +379,7 @@ export function NocResultCard({ data, streamReveal = true }: Props) {
                   "rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed border-l-[3px]",
                   data.pr_eligible
                     ? "bg-accent/10 border-l-accent text-accent"
-                    : "bg-red-500/10 border-l-red-500 text-red-400"
+                    : "bg-red-500/10 border-l-red-500 text-red-700 dark:text-red-400"
                 )}
               >
                 {data.pr_note}

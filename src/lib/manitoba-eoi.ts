@@ -53,20 +53,25 @@ export const MB_PATHWAY_OPTIONS: {
   title: string;
   badge: string;
   summary: string;
+  requirement: string;
 }[] = [
   {
     value: "swm",
     title: "Skilled Worker in Manitoba (SWM)",
     badge: "Working in MB",
     summary:
-      "Working full-time in Manitoba on a valid work permit with a long-term job offer (6+ months MB work, or 1 yr if graduated in another province).",
+      "Already working full-time in Manitoba on a valid work permit with a long-term job offer from your Manitoba employer.",
+    requirement:
+      "Requires 6+ months continuous work with that employer (12+ months if you graduated in another Canadian province).",
   },
   {
     value: "swo",
     title: "Skilled Worker Overseas (SWO)",
     badge: "Outside MB / Canada",
     summary:
-      "Applying from outside Manitoba with a Manitoba connection (requires 60/100 SWO eligibility + connection).",
+      "Applying from outside Manitoba (or outside Canada) with an established connection to the province.",
+    requirement:
+      "Requires a valid Manitoba connection plus at least 60 / 100 points on the SWO eligibility grid.",
   },
 ];
 

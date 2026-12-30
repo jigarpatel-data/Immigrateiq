@@ -10,11 +10,11 @@ import {
 import { DrawTracker2Client } from "@/components/draw-tracker-2-client";
 import { DrawTrackerSkeleton } from "@/components/draw-tracker-skeleton";
 
-const STASH_KEY = "nextstop:draw-tracker:v1";
+const STASH_KEY = "nextstop:draw-tracker:v2";
 const STASH_MAX_AGE_MS = 1000 * 60 * 60 * 24;
 
 type StashPayload = {
-  v: 1;
+  v: 2;
   savedAt: number;
   initialDraws: Draw[];
   initialOffset?: string;
@@ -36,7 +36,7 @@ function readStash(): StashPayload | null {
     const raw = sessionStorage.getItem(STASH_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StashPayload;
-    if (parsed.v !== 1 || !Array.isArray(parsed.initialDraws)) return null;
+    if (parsed.v !== 2 || !Array.isArray(parsed.initialDraws)) return null;
     if (Date.now() - parsed.savedAt > STASH_MAX_AGE_MS) return null;
     return parsed;
   } catch {
@@ -47,7 +47,7 @@ function readStash(): StashPayload | null {
 function writeStash(bundle: TrackerBundle) {
   try {
     const full: StashPayload = {
-      v: 1,
+      v: 2,
       savedAt: Date.now(),
       ...bundle,
     };
@@ -63,7 +63,6 @@ function writeStash(bundle: TrackerBundle) {
  */
 export function DrawTrackerBootstrap() {
   const [bundle, setBundle] = useState<TrackerBundle | null>(null);
-  const [dataKey, setDataKey] = useState(0);
 
   useLayoutEffect(() => {
     const s = readStash();
@@ -95,7 +94,6 @@ export function DrawTrackerBootstrap() {
     };
     setBundle(next);
     writeStash(next);
-    setDataKey((k) => k + 1);
   }, []);
 
   useEffect(() => {
@@ -108,7 +106,6 @@ export function DrawTrackerBootstrap() {
 
   return (
     <DrawTracker2Client
-      key={dataKey}
       initialDraws={bundle.initialDraws}
       initialOffset={bundle.initialOffset}
       initialError={bundle.initialError}

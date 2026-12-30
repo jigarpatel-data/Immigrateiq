@@ -161,7 +161,7 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
       <div className="space-y-2">
         <Label
           id="bc-language-entry-mode"
-          className="text-base font-semibold text-primary block leading-relaxed"
+          className="text-sm font-normal text-foreground/90 block leading-snug"
         >
           How would you like to enter your language score?
         </Label>
@@ -204,7 +204,9 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
                         : {}),
                   })
                 }
-                className="h-11 text-sm font-medium whitespace-normal"
+                className={`h-10 text-sm whitespace-normal leading-tight ${
+                  selected ? "font-medium" : "font-normal"
+                }`}
               >
                 {opt.label}
               </Button>
@@ -214,8 +216,8 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
       </div>
 
       {value.mode === "no_test" && (
-        <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-          <strong className="text-foreground">0 language points</strong> — Optional for TEER
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-xs sm:text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">0 language points</span> — Optional for TEER
           0 or 1 unless claiming points; TEER 2–5 requires at least CLB 4 in all four
           skills.
         </div>
@@ -228,8 +230,8 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
               const field = clbField(mod);
               const current = value[field];
               return (
-                <div key={mod} className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">
+                <div key={mod} className="space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     {MODULE_LABEL[mod]} CLB
                   </Label>
                   <Select
@@ -240,7 +242,7 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
                       })
                     }
                   >
-                    <SelectTrigger className="h-11 text-base">
+                    <SelectTrigger className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -257,9 +259,9 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
             })}
           </div>
           {clbPreview && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs sm:text-sm text-muted-foreground">
               Lowest competency:{" "}
-              <span className="font-medium text-foreground">
+              <span className="font-medium text-foreground tabular-nums">
                 {bcLanguageBandLabel(clbPreview.band)}
               </span>{" "}
               (used for language points)
@@ -270,8 +272,8 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
 
       {value.mode === "test_scores" && (
         <>
-          <div className="space-y-2">
-            <Label className="text-base font-semibold text-primary block leading-relaxed">
+          <div className="space-y-1.5">
+            <Label className="text-sm font-normal text-foreground/90 block leading-snug">
               Which language test did you take?
             </Label>
             <Select
@@ -286,7 +288,7 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-11 text-base">
+              <SelectTrigger className="h-10 text-sm">
                 <SelectValue placeholder="Select..." />
               </SelectTrigger>
               <SelectContent>
@@ -311,8 +313,8 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
                 const opts = getBcModuleScoreOptions(value.testType as LanguageTestType, mod);
                 const current = value[field];
                 return (
-                  <div key={mod} className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">
+                  <div key={mod} className="space-y-1.5">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       {MODULE_LABEL[mod]} score (
                       {LANGUAGE_TEST_OPTIONS.find((t) => t.value === value.testType)?.label})
                     </Label>
@@ -325,7 +327,7 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
                         } as Partial<BcLanguageEntryValue>);
                       }}
                     >
-                      <SelectTrigger className="h-11 text-base">
+                      <SelectTrigger className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent className="max-h-72">
@@ -344,15 +346,15 @@ export function BcLanguageScoreFields({ value, onChange }: Props) {
           ) : null}
 
           {testPreview && (
-            <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-              <p className="font-medium">Converted CLB / NCLC</p>
-              <p className="mt-1 text-muted-foreground">
+            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs sm:text-sm">
+              <p className="font-medium text-foreground">Converted CLB / NCLC</p>
+              <p className="mt-1 text-muted-foreground tabular-nums">
                 R {formatClb(testPreview.reading)} · W {formatClb(testPreview.writing)} · L{" "}
                 {formatClb(testPreview.listening)} · S {formatClb(testPreview.speaking)}
               </p>
-              <p className="mt-1">
+              <p className="mt-1 text-muted-foreground">
                 Lowest (used for points):{" "}
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-foreground tabular-nums">
                   {bcLanguageBandLabel(testPreview.band)}
                 </span>
               </p>

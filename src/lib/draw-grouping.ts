@@ -4,7 +4,47 @@ export type GroupedDraw = Draw & {
   matchedNocs: string[];
 };
 
+export type ParsedNocItem = {
+  nocCode?: string;
+  title?: string;
+  teer?: string;
+};
+
 const UNSPECIFIED_NOC = "Not specified";
+
+export function parseNocItem(raw: string): ParsedNocItem {
+  const trimmed = raw.trim();
+  const parts = trimmed
+    .split("|")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  let nocCode: string | undefined;
+  let teer: string | undefined;
+  const titleParts: string[] = [];
+
+  for (const part of parts) {
+    if (!nocCode && /^\d{4,5}$/.test(part)) {
+      nocCode = part;
+      continue;
+    }
+    const teerMatch = part.match(/^(?:TEER\s*)?([0-5])$/i);
+    if (!teer && teerMatch) {
+      teer = teerMatch[1];
+      continue;
+    }
+    titleParts.push(part);
+  }
+
+  const title = titleParts.join(" · ") || (!nocCode && !teer ? trimmed : undefined);
+  return { nocCode, title, teer };
+}
+
+export function formatOccupationScope(matchedNocs: string[]): string | null {
+  if (matchedNocs.length === 0) return null;
+  if (matchedNocs.length === 1) return "1 occupation";
+  return `${matchedNocs.length} occupations`;
+}
 
 export function getDrawGroupKey(draw: Pick<Draw, "id" | "Draw Date" | "Province" | "Category" | "Score" | "Total Draw Invitations">): string {
   const id = draw.id?.trim();
@@ -18,9 +58,6 @@ export function groupDrawsById(draws: Draw[]): GroupedDraw[] {
 
   for (const draw of draws) {
     const key = getDrawGroupKey(draw);
-    const rawNoc = (draw["NOC/Other"] ?? "").trim();
-    const isSpecific = rawNoc.length > 0 && rawNoc !== UNSPECIFIED_NOC;
-
     let entry = map.get(key);
     if (!entry) {
       entry = { draw, nocs: [], nocSet: new Set() };
@@ -28,9 +65,16 @@ export function groupDrawsById(draws: Draw[]): GroupedDraw[] {
       order.push(key);
     }
 
-    if (isSpecific && !entry.nocSet.has(rawNoc)) {
-      entry.nocSet.add(rawNoc);
-      entry.nocs.push(rawNoc);
+    const candidates = Array.isArray(draw.matchedNocs)
+      ? draw.matchedNocs
+      : [draw["NOC/Other"] ?? ""];
+    for (const candidate of candidates) {
+      const rawNoc = candidate.trim();
+      const isSpecific = rawNoc.length > 0 && rawNoc !== UNSPECIFIED_NOC;
+      if (isSpecific && !entry.nocSet.has(rawNoc)) {
+        entry.nocSet.add(rawNoc);
+        entry.nocs.push(rawNoc);
+      }
     }
   }
 

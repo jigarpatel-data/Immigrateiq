@@ -1,66 +1,164 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    /* Pistachio & Deep Forest — 4-surface system + single restrained accent */
+    --background: 84 23.8% 95.9%;
+    /* pale pistachio canvas #F5F7F2 */
+    --foreground: 128 12% 11.5%;
+    /* deep botanical charcoal #1A211B */
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    /* crisp elevated white #FFFFFF */
+    --card-foreground: 128 12% 11.5%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
+    --popover-foreground: 128 12% 11.5%;
 
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
+    --primary: 140 18.8% 12.5%;
+    /* deep forest ink #1A261E */
+    --primary-foreground: 84 23.8% 95.9%;
 
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
+    --secondary: 92 26.5% 90.4%;
+    /* soft sage-pistachio tint #E6EDE0 */
+    --secondary-foreground: 128 14% 15%;
 
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
+    --muted: 92 26.5% 90.4%;
+    --muted-foreground: 125 7% 34.5%;
+    /* #525E53 */
 
-    /* Brand accent — pink-lavender (matches STOP / landing highlight) */
-    --accent: 330 30% 55%;
+    --surface-tint: 92 26.5% 90.4%;
+    /* #E6EDE0 */
+
+    /* Dark anchor surface (utility bar, proof strip, flagship card, CTA, footer) */
+    --anchor: 140 18.8% 12.5%;
+    /* #1A261E */
+    --anchor-foreground: 84 23.8% 95.9%;
+    /* #F5F7F2 */
+    --anchor-muted: 104 12% 73.5%;
+    /* #B8C3B4 */
+    --anchor-border: 140 15% 21%;
+    --anchor-accent: 101 33% 70%;
+    /* #A9CC99 luminous pistachio on dark anchor */
+
+    /* Single restrained accent — sage-olive #52794A */
+    --accent: 110 24.1% 38.2%;
     --accent-foreground: 0 0% 100%;
 
-    --landing-muted: 0 8% 40%;
-    --landing-check: 330 30% 55%;
-    --landing-highlight: 330 30% 55%;
+    --landing-muted: 125 7% 34.5%;
+    --landing-check: 110 24.1% 38.2%;
+    --landing-highlight: 110 24.1% 38.2%;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 330 30% 55%;
+    --border: 94 19% 85.5%;
+    /* hairline #D9E1D3 */
+    --input: 94 19% 83.5%;
+    --ring: 110 24.1% 38.2%;
 
     --radius: 0.75rem;
 
-    --chart-1: 330 30% 55%;
-    --chart-2: 48 96% 61%;
-    --chart-3: 279 64% 78%;
-    --chart-4: 339 83% 68%;
-    --chart-5: 27 87% 67%;
+    --chart-1: 110 24.1% 38.2%;
+    --chart-2: 140 19% 22%;
+    --chart-3: 74 34% 46%;
+    --chart-4: 184 24% 38%;
+    --chart-5: 96 14% 56%;
+    --chart-hover: 140 18.8% 12.5%;
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 0 0% 3.9%;
-    --sidebar-primary: 330 30% 55%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 330 20% 96%;
-    --sidebar-accent-foreground: 330 30% 35%;
-    --sidebar-border: 0 0% 89.8%;
-    --sidebar-ring: 330 30% 55%;
+    --sidebar-background: 90 25% 93%;
+    /* pale pistachio rail #EDF2E8 */
+    --sidebar-foreground: 128 12% 16%;
+    --sidebar-primary: 140 18.8% 12.5%;
+    --sidebar-primary-foreground: 84 23.8% 95.9%;
+    --sidebar-accent: 92 26.5% 90.4%;
+    /* #E6EDE0 */
+    --sidebar-accent-foreground: 110 25% 30%;
+    --sidebar-border: 94 19% 85.5%;
+    --sidebar-ring: 110 24.1% 38.2%;
+    --brand-accent: 110 24.1% 38.2%;
+    --brand-accent-inverted: 101 33% 70%;
+    --title: 140 18.8% 12.5%;
+    --subtitle: 125 8% 33%;
+    --value-accent: 110 27% 32%;
+  }
+
+  /* Warm Stone + Crimson — Canvas #FAF9F6, Surface Tint #F3F1ED, Navy #0F172A, Maple Crimson #C8102E */
+  [data-theme="maple"] {
+    --background: 45 28.6% 97.3%;     /* warm stone canvas #FAF9F6 */
+    --foreground: 222.2 47.4% 11.2%;  /* navy ink #0F172A */
+
+    --card: 0 0% 100%;                /* pure white cards #FFFFFF */
+    --card-foreground: 222.2 47.4% 11.2%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+
+    --primary: 222.2 47.4% 11.2%;     /* navy / anchor #0F172A */
+    --primary-foreground: 45 28.6% 97.3%;
+
+    --secondary: 40 20% 94.1%;        /* surface tint #F3F1ED */
+    --secondary-foreground: 222.2 47.4% 14%;
+
+    --muted: 40 20% 94.1%;
+    --muted-foreground: 215 16% 38%;
+
+    --surface-tint: 40 20% 94.1%;     /* #F3F1ED */
+
+    --anchor: 222.2 47.4% 11.2%;      /* navy / anchor #0F172A */
+    --anchor-foreground: 45 28.6% 97.3%; /* #FAF9F6 */
+    --anchor-muted: 215 20% 68%;
+    --anchor-border: 217 33% 20%;
+    --anchor-accent: 352 84% 67%;     /* luminous Maple Rose on Navy anchor */
+
+    /* Brand / logo-only Maple Crimson #C8102E */
+    --brand-accent: 350 85.2% 42.4%;
+    --brand-accent-inverted: 352 84% 67%;
+
+    /* App UI accent — Maple Crimson #C8102E */
+    --accent: 350 85.2% 42.4%;
+    --accent-foreground: 0 0% 100%;
+
+    --landing-muted: 215 16% 38%;
+    --landing-check: 350 85.2% 42.4%;     /* Maple Crimson #C8102E */
+    --landing-highlight: 350 85.2% 42.4%; /* Maple Crimson #C8102E */
+
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 36 14% 87%;
+    --input: 36 14% 85%;
+    --ring: 350 85.2% 42.4%;
+
+    --chart-1: 350 85.2% 42.4%;       /* Maple Crimson #C8102E */
+    --chart-2: 142.1 71.8% 29.2%;     /* Pine Emerald #15803D */
+    --chart-3: 32.1 94.6% 43.7%;      /* Amber Maple #D97706 */
+    --chart-4: 222.2 47.4% 24%;       /* Deep Navy Slate */
+    --chart-5: 30 14% 52%;            /* Warm Stone */
+    --chart-hover: 222.2 47.4% 11.2%; /* Navy hover #0F172A */
+
+    --sidebar-background: 42 22% 95.5%;
+    --sidebar-foreground: 222.2 47.4% 14%;
+    --sidebar-primary: 222.2 47.4% 11.2%;
+    --sidebar-primary-foreground: 45 28.6% 97.3%;
+    --sidebar-accent: 40 20% 94.1%;   /* Surface Tint #F3F1ED */
+    --sidebar-accent-foreground: 222.2 47.4% 11.2%; /* Navy #0F172A */
+    --sidebar-border: 36 14% 87%;
+    --sidebar-ring: 350 85.2% 42.4%;
+    --title: 222.2 47.4% 11.2%;
+    --subtitle: 215.4 16.3% 36%;
+    --value-accent: 214 52% 24%;
   }
 
   .dark {
-    --background: 260 8% 5%;        /* Hex-like warm near-black */
+    --background: 260 8% 5%;
+    /* Hex-like warm near-black */
     --foreground: 0 0% 98%;
 
-    --card: 260 6% 8%;              /* elevated surface */
+    --card: 260 6% 8%;
+    /* elevated surface */
     --card-foreground: 0 0% 98%;
 
     --popover: 260 5% 6%;
@@ -73,7 +171,16 @@
     --secondary-foreground: 0 0% 98%;
 
     --muted: 260 4% 12%;
-    --muted-foreground: 0 12% 68%;  /* dusty rose-grey secondary */
+    --muted-foreground: 0 12% 68%;
+    /* dusty rose-grey secondary */
+
+    --surface-tint: 260 4% 10%;
+
+    --anchor: 260 8% 5%;
+    --anchor-foreground: 0 0% 98%;
+    --anchor-muted: 0 12% 72%;
+    --anchor-border: 260 5% 16%;
+    --anchor-accent: 330 40% 78%;
 
     /* Brand accent — same pink-lavender as STOP */
     --accent: 330 40% 78%;
@@ -89,22 +196,30 @@
 
     --border: 260 5% 16%;
     --input: 260 5% 16%;
-    --ring: 330 40% 78%;           /* focus outlines match STOP */
+    --ring: 330 40% 78%;
+    /* focus outlines match STOP */
 
     --chart-1: 330 40% 78%;
     --chart-2: 48 96% 54%;
     --chart-3: 279 64% 68%;
     --chart-4: 339 83% 68%;
     --chart-5: 27 87% 67%;
+    --chart-hover: 330 40% 86%;
 
     --sidebar-background: 260 6% 8%;
     --sidebar-foreground: 0 0% 90%;
     --sidebar-primary: 330 40% 78%;
     --sidebar-primary-foreground: 260 8% 8%;
-    --sidebar-accent: 330 25% 14%;       /* pink-tinted dark for active/hover */
+    --sidebar-accent: 330 25% 14%;
+    /* pink-tinted dark for active/hover */
     --sidebar-accent-foreground: 330 40% 82%;
     --sidebar-border: 260 5% 14%;
     --sidebar-ring: 330 40% 78%;
+    --brand-accent: 330 40% 78%;
+    --brand-accent-inverted: 330 40% 78%;
+    --title: 0 0% 98%;
+    --subtitle: 330 8% 67%;
+    --value-accent: 330 40% 78%;
   }
 }
 
@@ -112,17 +227,26 @@
   * {
     @apply border-border;
   }
-  html, body {
+
+  html,
+  body {
     max-width: 100%;
     overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
   }
+
   body {
     @apply bg-background text-foreground;
     font-feature-settings: 'cv01', 'ss01', 'ss02';
   }
-  input, textarea, select {
-    font-size: 16px !important;
+
+  @media (max-width: 767px) {
+
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -130,7 +254,8 @@
 [data-radix-select-viewport] {
   max-width: min(100vw - 2rem, 28rem) !important;
 }
-[data-radix-select-viewport] [role="option"] > span:last-child {
+
+[data-radix-select-viewport] [role="option"]>span:last-child {
   white-space: normal !important;
   word-break: break-word !important;
   overflow-wrap: anywhere !important;
@@ -141,21 +266,27 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+
   .animation-delay-3000 {
     animation-delay: 3s;
   }
+
   .animation-delay-3500 {
     animation-delay: 3.5s;
   }
+
   .animation-delay-4000 {
     animation-delay: 4s;
   }
+
   .animation-delay-4500 {
     animation-delay: 4.5s;
   }
+
   /* Frosted glass effect for sticky headers */
   .header-glass {
     background: hsl(var(--background) / 0.85);
@@ -173,17 +304,209 @@
       hsl(var(--background));
   }
 
+  /* Subtle architectural square grid textures */
+  .editorial-grid-bg {
+    background-image:
+      linear-gradient(to right, hsl(135 16% 18% / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(135 16% 18% / 0.045) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .editorial-grid-bg-dark {
+    background-image:
+      linear-gradient(to right, hsl(84 23.8% 95.9% / 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(84 23.8% 95.9% / 0.055) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .editorial-card-lift {
+    transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+  }
+
+  .editorial-card-lift:hover {
+    transform: translateY(-2px);
+  }
+
+  [data-theme="editorial"] .editorial-card-lift:hover {
+    box-shadow:
+      0 2px 4px hsl(135 16% 12% / 0.05),
+      0 14px 36px -14px hsl(135 16% 12% / 0.11);
+  }
+
+  [data-theme="maple"] .editorial-grid-bg {
+    background-image:
+      linear-gradient(to right, hsl(222.2 47.4% 11.2% / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(222.2 47.4% 11.2% / 0.045) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  [data-theme="maple"] .editorial-grid-bg-dark {
+    background-image:
+      linear-gradient(to right, hsl(45 28.6% 97.3% / 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(45 28.6% 97.3% / 0.055) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  [data-theme="maple"] .editorial-card-lift:hover {
+    box-shadow:
+      0 2px 4px hsl(222.2 47.4% 11.2% / 0.05),
+      0 14px 36px -14px hsl(222.2 47.4% 11.2% / 0.11);
+  }
+
   .landing-fade-in {
     animation: landing-fade-in 0.7s ease-out both;
   }
+
   .landing-fade-in-delay-1 {
     animation: landing-fade-in 0.7s ease-out 0.12s both;
   }
+
   .landing-fade-in-delay-2 {
     animation: landing-fade-in 0.7s ease-out 0.24s both;
   }
+
   .landing-fade-in-delay-3 {
     animation: landing-fade-in 0.7s ease-out 0.4s both;
+  }
+}
+
+/* Scoped Editorial overrides (Pistachio + Maple Crimson) — zero impact on Classic Dark (.dark) */
+[data-theme="editorial"] .header-glass,
+[data-theme="maple"] .header-glass {
+  background: hsl(var(--background) / 0.86);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+[data-theme="editorial"] .editorial-card-surface {
+  border-color: hsl(var(--border));
+  box-shadow:
+    0 1px 2px hsl(135 16% 12% / 0.04),
+    0 8px 28px -12px hsl(135 16% 12% / 0.07);
+}
+
+[data-theme="maple"] .editorial-card-surface {
+  border-color: hsl(var(--border));
+  box-shadow:
+    0 1px 2px hsl(222.2 47.4% 11.2% / 0.04),
+    0 8px 28px -12px hsl(222.2 47.4% 11.2% / 0.07);
+}
+
+[data-theme="editorial"] .editorial-card-title:not(.editorial-kpi-label),
+[data-theme="maple"] .editorial-card-title:not(.editorial-kpi-label) {
+  font-family: var(--font-serif), Newsreader, Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: hsl(var(--title));
+}
+
+[data-theme="editorial"] .editorial-kpi-label,
+[data-theme="maple"] .editorial-kpi-label {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: hsl(var(--subtitle));
+}
+
+.dark .editorial-kpi-label {
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: hsl(var(--subtitle));
+}
+
+[data-theme="editorial"] .editorial-kpi,
+[data-theme="maple"] .editorial-kpi {
+  font-family: var(--font-serif), Newsreader, Georgia, serif;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  color: hsl(var(--title));
+}
+
+[data-theme="editorial"] .editorial-table-head,
+[data-theme="maple"] .editorial-table-head {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+[data-theme="editorial"] .editorial-tabs-list,
+[data-theme="maple"] .editorial-tabs-list {
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--surface-tint));
+  padding: 0.25rem;
+}
+
+[data-theme="editorial"] .editorial-tabs-trigger,
+[data-theme="maple"] .editorial-tabs-trigger {
+  border-radius: 9999px;
+}
+
+[data-theme="editorial"] .editorial-tabs-trigger[data-state="active"] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px hsl(135 16% 12% / 0.06);
+}
+
+[data-theme="maple"] .editorial-tabs-trigger[data-state="active"] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 2px hsl(222.2 47.4% 11.2% / 0.06);
+}
+
+[data-theme="editorial"] .editorial-badge,
+[data-theme="maple"] .editorial-badge {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+}
+
+/* Warm Stone + Crimson — keep Maple Crimson for logo; use Surface Tint + Navy for hovers */
+[data-theme="maple"] .hover\:bg-accent\/5:hover,
+[data-theme="maple"] .hover\:bg-accent\/10:hover,
+[data-theme="maple"] .hover\:bg-accent\/15:hover,
+[data-theme="maple"] .hover\:bg-accent\/20:hover,
+[data-theme="maple"] .hover\:bg-accent\/25:hover {
+  background-color: hsl(40 20% 94.1%);
+}
+
+[data-theme="maple"] .hover\:border-accent\/40:hover,
+[data-theme="maple"] .hover\:border-accent\/50:hover,
+[data-theme="maple"] .hover\:border-accent\/70:hover,
+[data-theme="maple"] .hover\:border-accent:hover {
+  border-color: hsl(222.2 47.4% 11.2% / 0.35);
+}
+
+[data-theme="maple"] .hover\:text-accent:hover,
+[data-theme="maple"] .group:hover .group-hover\:text-accent {
+  color: hsl(222.2 47.4% 11.2%);
+}
+
+[data-theme="maple"] .hover\:ring-accent\/50:hover {
+  --tw-ring-color: hsl(222.2 47.4% 11.2% / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .landing-fade-in,
+  .landing-fade-in-delay-1,
+  .landing-fade-in-delay-2,
+  .landing-fade-in-delay-3 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .editorial-card-lift,
+  .editorial-card-lift:hover {
+    transition: none !important;
+    transform: none !important;
   }
 }
 
@@ -192,6 +515,7 @@
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);

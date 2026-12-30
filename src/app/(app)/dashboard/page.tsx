@@ -20,16 +20,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
-} from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bar, BarChart, CartesianGrid, XAxis, Pie, PieChart } from "recharts";
-import { TrendingUp, Target, Users, CheckCircle, Calculator, Sparkles, Bot, Maximize2, Minimize2, Briefcase } from "lucide-react";
+import { TrendingUp, Target, Users, CheckCircle, Calculator, Maximize2, Minimize2, Briefcase } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
@@ -38,7 +30,7 @@ import {
   getHighWagePointsForTier,
   getHighWageTierLabel,
 } from "@/lib/ircc-high-wage-nocs";
-import { subscribeCrsScore, subscribeHypotheticalCrsScore, subscribeCrsAiScore, type CrsScoreDocument } from "@/lib/crs-storage";
+import { subscribeCrsScore, subscribeCrsAiScore, type CrsScoreDocument } from "@/lib/crs-storage";
 import {
   subscribeOntarioWorkforcePriorityScore,
   subscribeOntarioWorkforcePriorityAiScore,
@@ -56,10 +48,18 @@ import {
   subscribeManitobaEoiScore,
   type ManitobaEoiScoreDocument,
 } from "@/lib/manitoba-eoi-storage";
+import {
+  subscribeSaskatchewanSinpScore,
+  type SaskatchewanSinpScoreDocument,
+} from "@/lib/saskatchewan-sinp-storage";
+import {
+  subscribeAlbertaEoiScore,
+  type AlbertaEoiScoreDocument,
+} from "@/lib/alberta-eoi-storage";
+import { getSkSubcategoryShortLabel } from "@/lib/saskatchewan-sinp";
 import { subscribeDashboardPreferences, type DashboardCardPreferences } from "@/lib/dashboard-preferences";
 import { getSupabaseDraws } from "@/lib/supabase-draws";
 import { TRACKED_PROGRAMS } from "@/lib/program-tracker-data";
-import type { ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import {
   readDashboardStash,
@@ -75,21 +75,6 @@ function formatFirestoreDate(ts: unknown): string {
   return "—";
 }
 
-function formatChartDateLabel(rawDate: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawDate.trim());
-  if (!match) return rawDate;
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  const d = new Date(Date.UTC(year, month, day));
-  if (Number.isNaN(d.getTime())) return rawDate;
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
-
 type RecentDrawRow = {
   id: string;
   date: string;
@@ -97,35 +82,6 @@ type RecentDrawRow = {
   invitations: string;
   score: string;
 };
-
-const chartConfig = {
-  score: {
-    label: "CRS Cutoff",
-    color: "hsl(var(--chart-1))",
-  },
-  yours: {
-    label: "Your CRS",
-    color: "hsl(var(--chart-2))",
-  },
-} satisfies ChartConfig;
-
-const eligibilityConfig = {
-    value: {
-      label: "Scores saved",
-    },
-    "Express Entry": {
-      label: "Express Entry",
-      color: "hsl(var(--chart-1))",
-    },
-    PNP: {
-      label: "PNP Streams",
-      color: "hsl(var(--chart-2))",
-    },
-    Other: {
-      label: "Not calculated",
-      color: "hsl(var(--chart-3))",
-    },
-} satisfies ChartConfig;
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -143,13 +99,14 @@ export default function DashboardPage() {
 
   const [crsScore, setCrsScore] = useState<CrsScoreDocument | null>(null);
   const [crsAiScore, setCrsAiScore] = useState<CrsScoreDocument | null>(null);
-  const [hypotheticalScore, setHypotheticalScore] = useState<CrsScoreDocument | null>(null);
   const [owpsScore, setOwpsScore] = useState<OntarioWorkforcePriorityScoreDocument | null>(null);
   const [owpsAiScore, setOwpsAiScore] = useState<OntarioWorkforcePriorityScoreDocument | null>(null);
   const [bcSiScore, setBcSiScore] = useState<BcSkillsImmigrationScoreDocument | null>(null);
   const [bcEiBaseScore, setBcEiBaseScore] =
     useState<BcEntrepreneurBaseScoreDocument | null>(null);
   const [mbEoiScore, setMbEoiScore] = useState<ManitobaEoiScoreDocument | null>(null);
+  const [skSinpScore, setSkSinpScore] = useState<SaskatchewanSinpScoreDocument | null>(null);
+  const [abEoiScore, setAbEoiScore] = useState<AlbertaEoiScoreDocument | null>(null);
   const [dashboardPrefs, setDashboardPrefs] = useState<DashboardCardPreferences>({
     showCurrentCrs: true,
     showHypotheticalCrs: true,
@@ -158,6 +115,8 @@ export default function DashboardPage() {
     showBcSkillsImmigration: true,
     showBcEntrepreneurBase: true,
     showManitobaEoi: true,
+    showSaskatchewanSinp: true,
+    showAlbertaEoi: true,
   });
   const [firestoreReady, setFirestoreReady] = useState(false);
   const [ontarioTableOpen, setOntarioTableOpen] = useState(true);
@@ -187,12 +146,13 @@ export default function DashboardPage() {
     if (stash.hasValidScores) {
       setCrsScore(stash.crsScore);
       setCrsAiScore(stash.crsAiScore);
-      setHypotheticalScore(stash.hypotheticalScore);
       setOwpsScore(stash.owpsScore);
       setOwpsAiScore(stash.owpsAiScore);
       setBcSiScore(stash.bcSiScore);
       setBcEiBaseScore(stash.bcEiBaseScore);
       setMbEoiScore(stash.mbEoiScore);
+      setSkSinpScore(stash.skSinpScore);
+      setAbEoiScore(stash.abEoiScore);
       setDashboardPrefs(stash.dashboardPrefs);
       setFirestoreReady(true);
     }
@@ -202,7 +162,9 @@ export default function DashboardPage() {
     dashboardPrefs.showOntarioWorkforcePriority ||
     dashboardPrefs.showBcSkillsImmigration ||
     dashboardPrefs.showBcEntrepreneurBase ||
-    dashboardPrefs.showManitobaEoi;
+    dashboardPrefs.showManitobaEoi ||
+    dashboardPrefs.showSaskatchewanSinp ||
+    dashboardPrefs.showAlbertaEoi;
 
   useEffect(() => {
     if (!user) return;
@@ -223,12 +185,13 @@ export default function DashboardPage() {
       unsubs.push(
         subscribeCrsScore(user.uid, setCrsScore),
         subscribeCrsAiScore(user.uid, setCrsAiScore),
-        subscribeHypotheticalCrsScore(user.uid, setHypotheticalScore),
         subscribeOntarioWorkforcePriorityScore(user.uid, setOwpsScore),
         subscribeOntarioWorkforcePriorityAiScore(user.uid, setOwpsAiScore),
         subscribeBcSkillsImmigrationScore(user.uid, setBcSiScore),
         subscribeBcEntrepreneurBaseScore(user.uid, setBcEiBaseScore),
         subscribeManitobaEoiScore(user.uid, setMbEoiScore),
+        subscribeSaskatchewanSinpScore(user.uid, setSkSinpScore),
+        subscribeAlbertaEoiScore(user.uid, setAbEoiScore),
         subscribeDashboardPreferences(user.uid, setDashboardPrefs)
       );
     })();
@@ -246,12 +209,13 @@ export default function DashboardPage() {
       ontarioTableOpen,
       crsScore,
       crsAiScore,
-      hypotheticalScore,
       owpsScore,
       owpsAiScore,
       bcSiScore,
       bcEiBaseScore,
       mbEoiScore,
+      skSinpScore,
+      abEoiScore,
       dashboardPrefs,
     });
   }, [
@@ -259,12 +223,13 @@ export default function DashboardPage() {
     ontarioTableOpen,
     crsScore,
     crsAiScore,
-    hypotheticalScore,
     owpsScore,
     owpsAiScore,
     bcSiScore,
     bcEiBaseScore,
     mbEoiScore,
+    skSinpScore,
+    abEoiScore,
     dashboardPrefs,
   ]);
 
@@ -347,37 +312,6 @@ export default function DashboardPage() {
     };
   }, [userId]);
 
-  const chartData = (() => {
-    const points = recentDraws
-      .slice(0, 6)
-      .map((d) => {
-        const n = Number(String(d.score).replace(/,/g, ""));
-        const label = formatChartDateLabel(d.date);
-        return {
-          month: label,
-          score: Number.isFinite(n) ? n : 0,
-        };
-      })
-      .reverse();
-    return points.length > 0 ? points : [{ month: "—", score: 0 }];
-  })();
-
-  const eligibilityData = (() => {
-    const ee = crsScore ? 1 : 0;
-    const pnp =
-      (owpsScore ? 1 : 0) +
-      (bcSiScore ? 1 : 0) +
-      (bcEiBaseScore ? 1 : 0) +
-      (mbEoiScore ? 1 : 0);
-    if (!ee && !pnp) {
-      return [{ program: "Other", value: 1, fill: "hsl(var(--chart-3))" }];
-    }
-    const rows: { program: string; value: number; fill: string }[] = [];
-    if (ee) rows.push({ program: "Express Entry", value: ee, fill: "hsl(var(--chart-1))" });
-    if (pnp) rows.push({ program: "PNP", value: pnp, fill: "hsl(var(--chart-2))" });
-    return rows;
-  })();
-
   const eligibilityStatus = (() => {
     if (!firestoreReady || latestDrawLoading) return null;
     if (!crsScore || !latestDraw || !latestDraw.score || latestDraw.score === "—") return null;
@@ -402,12 +336,12 @@ export default function DashboardPage() {
               return (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <div className="flex items-center gap-2 editorial-kpi-label">
+                      <Briefcase className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
                       <span>Primary Occupation</span>
                     </div>
-                    <p className="text-base font-semibold leading-snug text-foreground">
-                      <span className="font-mono">{primaryOccupation.nocCode}</span>
+                    <p className="text-base font-medium leading-snug text-title">
+                      <span className="font-mono font-medium text-value-accent">{primaryOccupation.nocCode}</span>
                       {" — "}
                       {primaryOccupation.jobTitle}
                     </p>
@@ -463,7 +397,7 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Briefcase className="h-4 w-4 text-accent" aria-hidden />
-                    <h2 className="text-sm font-semibold">Primary Occupation</h2>
+                    <h2 className="editorial-kpi-label">Primary Occupation</h2>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     Add your current occupation.
@@ -536,9 +470,9 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {dashboardPrefs.showCurrentCrs && (
-        <Card>
+        <Card className="editorial-card-lift">
           <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="min-w-0 flex-1 text-sm font-medium leading-snug break-words">
+            <CardTitle className="min-w-0 flex-1 leading-snug break-words editorial-kpi-label">
               Current CRS Score
             </CardTitle>
             <Target className="h-4 w-4 text-muted-foreground" />
@@ -551,7 +485,7 @@ export default function DashboardPage() {
               </>
             ) : crsScore ? (
               <>
-                <div className="text-xl md:text-2xl font-bold">{crsScore.result.total_crs}</div>
+                <div className="text-xl md:text-2xl font-semibold tabular-nums tracking-tight text-title editorial-kpi">{crsScore.result.total_crs}</div>
                 {crsScore.languageScoreLabel && (
                   <p className="text-xs text-muted-foreground font-mono">
                     {crsScore.languageScoreLabel}
@@ -573,7 +507,7 @@ export default function DashboardPage() {
               </>
             ) : (
               <>
-                <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
+                <div className="text-xl md:text-2xl font-semibold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">No score saved yet</p>
                 <Link href="/crs-calculator?from=dashboard">
                   <Button
@@ -589,110 +523,9 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
         )}
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="min-w-0 flex-1 text-sm font-medium leading-snug break-words">
-              CRS Score (AI)
-            </CardTitle>
-            <Bot className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {!firestoreReady ? (
-              <>
-                <Skeleton className="h-8 w-24 mb-2" />
-                <Skeleton className="h-3 w-36" />
-              </>
-            ) : crsAiScore ? (
-              <>
-                <div className="text-xl md:text-2xl font-bold">{crsAiScore.result.total_crs}</div>
-                <p className="text-xs text-muted-foreground">
-                  {crsAiScore.updatedAt && "seconds" in crsAiScore.updatedAt
-                    ? `Saved ${new Date(crsAiScore.updatedAt.seconds * 1000).toLocaleDateString()}`
-                    : "From AI interview"}
-                </p>
-                <Link href="/crs-ai-calculator">
-                  <Button
-                    variant="link"
-                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
-                  >
-                    Recalculate with AI
-                  </Button>
-                </Link>
-              </>
-            ) : (
-              <>
-                <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
-                <p className="text-xs text-muted-foreground">No AI CRS score saved yet</p>
-                <Link href="/crs-ai-calculator">
-                  <Button
-                    variant="link"
-                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
-                  >
-                    <Calculator className="h-3 w-3 mr-1 inline" />
-                    Calculate with AI
-                  </Button>
-                </Link>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        {dashboardPrefs.showHypotheticalCrs && (
-        <Card>
+        <Card className="editorial-card-lift">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Hypothetical CRS Score
-            </CardTitle>
-            <Sparkles className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {!firestoreReady ? (
-              <>
-                <Skeleton className="h-8 w-24 mb-2" />
-                <Skeleton className="h-3 w-36" />
-              </>
-            ) : hypotheticalScore ? (
-              <>
-                <div className="text-xl md:text-2xl font-bold">{hypotheticalScore.result.total_crs}</div>
-                {hypotheticalScore.languageScoreLabel && (
-                  <p className="text-xs text-muted-foreground font-mono">
-                    {hypotheticalScore.languageScoreLabel}
-                  </p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {hypotheticalScore.updatedAt && "seconds" in hypotheticalScore.updatedAt
-                    ? `Saved ${new Date(hypotheticalScore.updatedAt.seconds * 1000).toLocaleDateString()}`
-                    : "From Advanced section"}
-                </p>
-                <Link href="/crs-calculator?from=dashboard">
-                  <Button
-                    variant="link"
-                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
-                  >
-                    Update hypothetical
-                  </Button>
-                </Link>
-              </>
-            ) : (
-              <>
-                <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
-                <p className="text-xs text-muted-foreground">No hypothetical score saved</p>
-                <Link href="/crs-calculator?from=dashboard">
-                  <Button
-                    variant="link"
-                    className="h-auto w-full justify-start whitespace-normal p-0 text-left text-xs mt-1"
-                  >
-                    <Calculator className="h-3 w-3 mr-1 inline" />
-                    Try Advanced: Score variation
-                  </Button>
-                </Link>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        )}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="editorial-kpi-label">
               Eligibility Status
             </CardTitle>
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
@@ -705,7 +538,7 @@ export default function DashboardPage() {
               </>
             ) : eligibilityStatus ? (
               <>
-                <div className="text-xl md:text-2xl font-bold">{eligibilityStatus}</div>
+                <div className="text-xl md:text-2xl font-semibold tabular-nums tracking-tight text-title editorial-kpi">{eligibilityStatus}</div>
                 <p className="text-xs text-muted-foreground">
                   {eligibilityStatus === "Likely Eligible"
                     ? "Your CRS meets the latest draw cutoff"
@@ -714,7 +547,7 @@ export default function DashboardPage() {
               </>
             ) : (
               <>
-                <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
+                <div className="text-xl md:text-2xl font-semibold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">Calculate your CRS score to see eligibility</p>
                 <Link href="/crs-calculator?from=dashboard">
                   <Button variant="link" className="h-auto w-full justify-start p-0 text-xs mt-1">
@@ -726,9 +559,9 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
-        <Card>
+        <Card className="editorial-card-lift">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="editorial-kpi-label">
               Latest Draw Score
             </CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -741,7 +574,7 @@ export default function DashboardPage() {
               </>
             ) : latestDraw ? (
               <>
-                <div className="text-xl md:text-2xl font-bold">{latestDraw.score}</div>
+                <div className="text-xl md:text-2xl font-semibold tabular-nums tracking-tight text-title editorial-kpi">{latestDraw.score}</div>
                 <p className="text-xs text-muted-foreground">{latestDraw.program}</p>
                 {latestDraw.date && (
                   <p className="text-xs text-muted-foreground">{latestDraw.date}</p>
@@ -752,21 +585,21 @@ export default function DashboardPage() {
               </>
             ) : (
               <>
-                <div className="text-xl md:text-2xl font-bold text-muted-foreground">—</div>
+                <div className="text-xl md:text-2xl font-semibold text-muted-foreground">—</div>
                 <p className="text-xs text-muted-foreground">No draw data available</p>
               </>
             )}
           </CardContent>
         </Card>
-        <Card>
+        <Card className="editorial-card-lift">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="editorial-kpi-label">
               Active Programs
             </CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl md:text-2xl font-bold">{TRACKED_PROGRAMS.length}</div>
+            <div className="text-xl md:text-2xl font-semibold tabular-nums tracking-tight text-title editorial-kpi">{TRACKED_PROGRAMS.length}</div>
             <p className="text-xs text-muted-foreground">
               Programs tracked by Next Stop
             </p>
@@ -787,7 +620,7 @@ export default function DashboardPage() {
               ontarioTableOpen && "pb-3"
             )}
           >
-            <CardTitle className="text-base">Other Score</CardTitle>
+            <CardTitle>Your Score</CardTitle>
             <Button
               type="button"
               variant="outline"
@@ -1043,6 +876,130 @@ export default function DashboardPage() {
                         </TableCell>
                       </TableRow>
                     )}
+                    {dashboardPrefs.showSaskatchewanSinp && (
+                      <TableRow>
+                        <TableCell className="font-medium">
+                          Saskatchewan PNP (SINP)
+                        </TableCell>
+                        <TableCell>
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-16" />
+                          ) : skSinpScore ? (
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>
+                                {skSinpScore.result.totalScore}
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  / {skSinpScore.result.maxScore}
+                                </span>
+                              </span>
+                              {skSinpScore.result.subcategory ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] font-medium"
+                                >
+                                  {getSkSubcategoryShortLabel(
+                                    skSinpScore.result.subcategory
+                                  )}
+                                </Badge>
+                              ) : null}
+                              <Badge
+                                variant={
+                                  skSinpScore.result.isEligible
+                                    ? "secondary"
+                                    : "destructive"
+                                }
+                                className="text-[11px] font-medium"
+                              >
+                                {skSinpScore.result.isEligible
+                                  ? "Eligible"
+                                  : "Not Eligible"}
+                              </Badge>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-20" />
+                          ) : (
+                            formatFirestoreDate(skSinpScore?.updatedAt)
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/saskatchewan-sinp-calculator?from=dashboard">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {skSinpScore ? (
+                                "Recalculate"
+                              ) : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate Score
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {dashboardPrefs.showAlbertaEoi && (
+                      <TableRow>
+                        <TableCell className="font-medium">
+                          Alberta PNP (AAIP)
+                        </TableCell>
+                        <TableCell>
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-16" />
+                          ) : abEoiScore ? (
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>
+                                {abEoiScore.result.totalScore}
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  / {abEoiScore.result.maxScore}
+                                </span>
+                              </span>
+                              <Badge
+                                variant={
+                                  abEoiScore.result.meetsLanguageMinimum
+                                    ? "secondary"
+                                    : "destructive"
+                                }
+                                className="text-[11px] font-medium"
+                              >
+                                {abEoiScore.result.meetsLanguageMinimum
+                                  ? "EOI Eligible"
+                                  : "Min CLB 4 Required"}
+                              </Badge>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {!firestoreReady ? (
+                            <Skeleton className="h-4 w-20" />
+                          ) : (
+                            formatFirestoreDate(abEoiScore?.updatedAt)
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link href="/alberta-eoi-calculator?from=dashboard">
+                            <Button variant="link" className="h-auto p-0 text-sm">
+                              {abEoiScore ? (
+                                "Recalculate"
+                              ) : (
+                                <>
+                                  <Calculator className="h-3 w-3 mr-1 inline" />
+                                  Calculate Score
+                                </>
+                              )}
+                            </Button>
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -1050,63 +1007,6 @@ export default function DashboardPage() {
           )}
         </Card>
       )}
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="hidden sm:block">
-          <CardHeader>
-            <CardTitle>CRS Cutoff Trend</CardTitle>
-            <CardDescription>Recent Express Entry draw CRS cutoffs.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ChartContainer config={chartConfig} className="h-64 w-full">
-              <BarChart accessibilityLayer data={chartData}>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  tickMargin={10}
-                  axisLine={false}
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent />}
-                />
-                <Bar dataKey="score" fill="var(--color-score)" radius={4} />
-              </BarChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Score Coverage</CardTitle>
-            <CardDescription>
-              Calculators you have saved (Express Entry CRS vs PNP streams).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-center">
-             <ChartContainer
-              config={eligibilityConfig}
-              className="mx-auto aspect-square h-full max-h-[250px]"
-            >
-              <PieChart>
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent hideLabel />}
-                />
-                <Pie
-                  data={eligibilityData}
-                  dataKey="value"
-                  nameKey="program"
-                  innerRadius={60}
-                />
-                <ChartLegend
-                  content={<ChartLegendContent nameKey="program" />}
-                />
-              </PieChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
-      </div>
 
       <Card>
         <CardHeader>

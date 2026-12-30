@@ -61,8 +61,8 @@ export function ScoreCalculatorMasterRouter() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Which calculator should I use?</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] sm:text-base font-medium text-foreground">Which calculator should I use?</CardTitle>
+        <CardDescription className="text-xs sm:text-[13px]">
           Master agent — recommends CRS AI interview or Ontario Workforce Priority.
         </CardDescription>
       </CardHeader>

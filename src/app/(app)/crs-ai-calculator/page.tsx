@@ -20,8 +20,7 @@ function CrsAiCalculatorInner() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">CRS AI Interview</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             Premium conversational CRS calculator — same questions as the classic form, with help when you get stuck.
           </p>
           <CalculatorEstimateDisclaimer className="mt-2" />

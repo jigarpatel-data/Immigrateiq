@@ -1,9 +1,5 @@
 import type { Draw } from "@/lib/draw-types";
 import { readDrawTrackerFilteredStash } from "@/lib/draw-tracker-filtered-stash";
-import {
-  hasActiveDrawTrackerFilters,
-  readDrawTrackerUiStash,
-} from "@/lib/draw-tracker-ui-stash";
 
 export type DrawTrackerListState = {
   draws: Draw[];
@@ -12,11 +8,16 @@ export type DrawTrackerListState = {
   hasMore: boolean;
 };
 
-/** Client-only: avoid showing unfiltered bootstrap rows when saved filters are active. */
+export type ResolveDrawTrackerListOptions = {
+  defaultNoc?: string;
+};
+
+/** Client-only: avoid showing unfiltered bootstrap rows when a URL filter is active. */
 export function resolveDrawTrackerListState(
   initialDraws: Draw[],
   initialOffset?: string,
-  initialError?: string
+  initialError?: string,
+  options?: ResolveDrawTrackerListOptions
 ): DrawTrackerListState {
   if (typeof window === "undefined") {
     return {
@@ -27,9 +28,13 @@ export function resolveDrawTrackerListState(
     };
   }
 
-  const ui = readDrawTrackerUiStash();
-  if (ui && hasActiveDrawTrackerFilters(ui)) {
-    const snap = readDrawTrackerFilteredStash(ui);
+  const defaultNoc = options?.defaultNoc?.trim() ?? "";
+  if (defaultNoc) {
+    const snap = readDrawTrackerFilteredStash({
+      appliedProgramName: "All",
+      appliedCategory: "All",
+      appliedNocOccupation: defaultNoc,
+    });
     if (snap) {
       return {
         draws: snap.draws,

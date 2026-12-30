@@ -209,7 +209,7 @@ export function ManitobaEoiLanguageScoreFields({
       <div className="space-y-2">
         <Label
           id="mb-eoi-language-entry-mode"
-          className="text-base font-semibold text-primary block leading-relaxed"
+          className="text-sm font-normal text-foreground/90 block leading-snug"
         >
           First official language (English or French)
         </Label>
@@ -253,7 +253,9 @@ export function ManitobaEoiLanguageScoreFields({
                         : {}),
                   })
                 }
-                className="h-11 text-sm font-medium whitespace-normal leading-tight"
+                className={`h-10 text-sm whitespace-normal leading-tight ${
+                  selected ? "font-medium" : "font-normal"
+                }`}
               >
                 {opt.label}
               </Button>
@@ -263,11 +265,11 @@ export function ManitobaEoiLanguageScoreFields({
       </div>
 
       {value.mode === "native_speaker" && (
-        <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-sm text-muted-foreground space-y-1">
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-xs sm:text-sm text-muted-foreground space-y-1">
           <p>
-            <strong className="text-foreground">
+            <span className="font-medium text-foreground">
               SWO: 20 / 20 pts · EOI: 0 / 100 pts
-            </strong>{" "}
+            </span>{" "}
             — Used English or French since early childhood as your primary language in a
             country where it is official.
           </p>
@@ -279,8 +281,8 @@ export function ManitobaEoiLanguageScoreFields({
       )}
 
       {value.mode === "no_test" && (
-        <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-          <strong className="text-foreground">0 language points</strong> — Official test
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-xs sm:text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">0 language points</span> — Official test
           results (within 2 years) are required to claim points. TEER 4 or 5 jobs need at
           least CLB/NCLC 4 in all four skills.
         </div>
@@ -293,8 +295,8 @@ export function ManitobaEoiLanguageScoreFields({
               const field = clbField(mod);
               const current = value[field];
               return (
-                <div key={mod} className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">
+                <div key={mod} className="space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     {MODULE_LABEL[mod]} CLB / NCLC
                   </Label>
                   <Select
@@ -305,7 +307,7 @@ export function ManitobaEoiLanguageScoreFields({
                       })
                     }
                   >
-                    <SelectTrigger className="h-11 text-base">
+                    <SelectTrigger className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -322,10 +324,10 @@ export function ManitobaEoiLanguageScoreFields({
             })}
           </div>
           {clbPreview && (
-            <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm space-y-1">
+            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs sm:text-sm space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium text-foreground">Per-band EOI points</p>
-                <span className="font-semibold tabular-nums text-foreground">
+                <span className="font-medium tabular-nums text-foreground">
                   {clbPreview.firstLanguageTotal} / {MB_EOI_SECTION_MAX.languageFirst} pts
                 </span>
               </div>
@@ -348,8 +350,8 @@ export function ManitobaEoiLanguageScoreFields({
 
       {value.mode === "test_scores" && (
         <>
-          <div className="space-y-2">
-            <Label className="text-base font-semibold text-primary block leading-relaxed">
+          <div className="space-y-1.5">
+            <Label className="text-sm font-normal text-foreground/90 block leading-snug">
               Language test
             </Label>
             <Select
@@ -364,7 +366,7 @@ export function ManitobaEoiLanguageScoreFields({
                 })
               }
             >
-              <SelectTrigger className="h-11 text-base">
+              <SelectTrigger className="h-10 text-sm">
                 <SelectValue placeholder="Select..." />
               </SelectTrigger>
               <SelectContent>
@@ -392,8 +394,8 @@ export function ManitobaEoiLanguageScoreFields({
                 );
                 const current = value[field];
                 return (
-                  <div key={mod} className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">
+                  <div key={mod} className="space-y-1.5">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       {MODULE_LABEL[mod]} score (
                       {LANGUAGE_TEST_OPTIONS.find((t) => t.value === value.testType)?.label}
                       )
@@ -407,7 +409,7 @@ export function ManitobaEoiLanguageScoreFields({
                         } as Partial<ManitobaEoiLanguageEntryValue>);
                       }}
                     >
-                      <SelectTrigger className="h-11 text-base">
+                      <SelectTrigger className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent className="max-h-72">
@@ -429,12 +431,12 @@ export function ManitobaEoiLanguageScoreFields({
           ) : null}
 
           {testPreview && (
-            <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm space-y-1">
+            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs sm:text-sm space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium text-foreground">
                   Converted CLB / NCLC &amp; per-band points
                 </p>
-                <span className="font-semibold tabular-nums text-foreground">
+                <span className="font-medium tabular-nums text-foreground">
                   {testPreview.firstLanguageTotal} / {MB_EOI_SECTION_MAX.languageFirst} pts
                 </span>
               </div>

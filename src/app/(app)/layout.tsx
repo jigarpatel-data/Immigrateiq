@@ -38,6 +38,8 @@ import { handleSignOut, resendVerificationEmail } from "@/lib/auth";
 import { clearSessionCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand-mark";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
@@ -156,7 +158,9 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
       pathname.startsWith("/bc-skills-immigration-calculator") ||
       pathname.startsWith("/bc-entrepreneur-base-calculator") ||
       pathname.startsWith("/manitoba-swo-calculator") ||
-      pathname.startsWith("/manitoba-eoi-calculator");
+      pathname.startsWith("/manitoba-eoi-calculator") ||
+      pathname.startsWith("/saskatchewan-sinp-calculator") ||
+      pathname.startsWith("/alberta-eoi-calculator");
     const pageTitle = currentPage
       ? currentPage.label
       : pathname.startsWith("/crs-ai-calculator")
@@ -174,7 +178,11 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                   : pathname.startsWith("/manitoba-eoi-calculator") ||
                       pathname.startsWith("/manitoba-swo-calculator")
                     ? "Manitoba PNP Calculator"
-                    : "";
+                    : pathname.startsWith("/saskatchewan-sinp-calculator")
+                      ? "Saskatchewan PNP (SINP)"
+                      : pathname.startsWith("/alberta-eoi-calculator")
+                        ? "Alberta PNP (AAIP)"
+                        : "";
     const HeaderIcon = isCalculatorRoute ? Calculator : (currentPage?.icon ?? null);
     const calculatorBackHref = searchParams.get("from") === "dashboard" ? "/dashboard" : "/score-calculator";
     const calculatorBackLabel = calculatorBackHref === "/dashboard" ? "Back to Dashboard" : "Back to Score Calculator";
@@ -211,6 +219,12 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
             </SidebarMenu>
           </SidebarContent>
           <SidebarFooter>
+              <div className="w-full px-2 pt-2 flex justify-start group-data-[collapsible=icon]:justify-center">
+                <ThemeToggle
+                  compact
+                  className="w-full justify-start group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:justify-center [&>span]:group-data-[collapsible=icon]:hidden"
+                />
+              </div>
               {user ? (
                 <div className="w-full flex flex-col gap-2 p-2">
                    <Link href="/profile" onClick={handleLinkClick} className="w-full">
@@ -255,22 +269,30 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                       <ArrowLeft className="h-5 w-5" />
                     </Link>
                   )}
-                  <h1 className="text-base font-semibold flex items-center gap-2 tracking-tight">
+                  <h1
+                    className={cn(
+                      "flex items-center gap-2 text-title",
+                      isCalculatorRoute
+                        ? "text-[15px] font-medium tracking-[-0.01em] font-serif dark:font-body"
+                        : "font-serif text-[22px] font-normal tracking-[-0.02em] dark:font-body dark:text-xl dark:font-semibold dark:tracking-[-0.02em]"
+                    )}
+                  >
                     {HeaderIcon && <HeaderIcon className="h-4 w-4 text-accent" />}
                     {pageTitle}
                   </h1>
               </div>
-               {user && (
-                <div className="flex items-center gap-4">
-                  <Link href="/profile">
-                      <Avatar className="h-8 w-8 ring-2 ring-border/60 hover:ring-accent/50 transition-all">
-                          <AvatarFallback>
-                            <User className="h-4 w-4" />
-                          </AvatarFallback>
-                      </Avatar>
-                   </Link>
-                </div>
-               )}
+               <div className="flex items-center gap-3">
+                 <ThemeToggle compact />
+                 {user && (
+                   <Link href="/profile">
+                       <Avatar className="h-8 w-8 ring-2 ring-border/60 hover:ring-accent/50 transition-all">
+                           <AvatarFallback>
+                             <User className="h-4 w-4" />
+                           </AvatarFallback>
+                       </Avatar>
+                    </Link>
+                 )}
+               </div>
           </header>
           <div className="flex-1">
             <main className="p-4 sm:p-6">

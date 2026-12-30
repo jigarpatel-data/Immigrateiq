@@ -160,7 +160,7 @@ function BreakdownItem({
   return (
     <div className="flex justify-between items-center py-2 border-b border-border last:border-0">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="font-medium tabular-nums">
+      <span className="text-sm font-medium tabular-nums text-foreground">
         {points} / {maxPoints}
       </span>
     </div>
@@ -214,14 +214,14 @@ function FieldSelect<T extends string>({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-base font-semibold text-primary block leading-relaxed">
+      <Label className="text-sm font-normal text-foreground/90 block leading-snug">
         {label}
       </Label>
       <Select
         value={value || "select"}
         onValueChange={(v) => onChange(v === "select" ? "" : (v as T))}
       >
-        <SelectTrigger className="h-11 text-base">
+        <SelectTrigger className="h-10 text-sm">
           <SelectValue placeholder="Select..." />
         </SelectTrigger>
         <SelectContent>
@@ -233,7 +233,7 @@ function FieldSelect<T extends string>({
           ))}
         </SelectContent>
       </Select>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground leading-relaxed">{hint}</p> : null}
     </div>
   );
 }
@@ -489,7 +489,7 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
   const languagePoints = b.officialLanguage + b.knowledgeOfLanguages;
 
   const renderSectionBadge = (points: number, max: number) => (
-    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal tabular-nums text-muted-foreground">
       {hasCalculated ? `${points} / ${max} pts` : `Max ${max} pts`}
     </span>
   );
@@ -498,7 +498,7 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl space-y-2">
-          <p className="text-muted-foreground text-base leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             Estimate your EOI points for the Ontario Workforce Priority stream. Scoring factors
             are not the same as stream eligibility — you must meet all criteria when invited.
           </p>
@@ -527,8 +527,8 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <Briefcase className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <Briefcase className="h-4 w-4 shrink-0 text-accent/90" />
                   Employment &amp; Labour Market
                 </CardTitle>
                 {renderSectionBadge(employmentPoints, employmentMax)}
@@ -653,8 +653,8 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <GraduationCap className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <GraduationCap className="h-4 w-4 shrink-0 text-accent/90" />
                   Education
                 </CardTitle>
                 {renderSectionBadge(educationPoints, 20)}
@@ -680,8 +680,8 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <Languages className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <Languages className="h-4 w-4 shrink-0 text-accent/90" />
                   Language
                 </CardTitle>
                 {renderSectionBadge(languagePoints, 25)}
@@ -731,8 +731,8 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
           <Card className="shadow-sm rounded-2xl border-border/60">
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                  <MapPin className="h-5 w-5 text-accent" />
+                <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                  <MapPin className="h-4 w-4 shrink-0 text-accent/90" />
                   Regionalization
                 </CardTitle>
                 {renderSectionBadge(b.regionalization, 15)}
@@ -740,7 +740,7 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
             </CardHeader>
             <CardContent className="space-y-2 px-6 pb-6 sm:px-8 sm:pb-8">
               <div className="flex items-center gap-1.5">
-                <Label className="text-base font-semibold text-primary leading-relaxed">
+                <Label className="text-sm font-normal text-foreground/90 leading-snug">
                   {isPhysician
                     ? "Location of Ontario practice address"
                     : "Location of job offer work location"}
@@ -768,7 +768,7 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
                   updateInput({ region: v === "select" ? "" : (v as OwpsRegion) })
                 }
               >
-                <SelectTrigger className="h-11 text-base">
+                <SelectTrigger className="h-10 text-sm">
                   <SelectValue placeholder="Select..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -809,17 +809,17 @@ export default function OntarioWorkforcePriorityCalculatorPage() {
       {hasCalculated && (
         <Card className="border-primary/50 rounded-2xl shadow-sm">
           <CardHeader className="px-6 pt-6 sm:px-8 sm:pt-8">
-            <CardTitle className="text-lg font-semibold text-primary">
+            <CardTitle className="text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
               Your estimated EOI score
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-[13px] leading-relaxed">
               Ontario Workforce Priority Stream breakdown
               {isPhysician ? " (physician path — wage factor N/A)" : ""}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 px-6 pb-6 sm:px-8 sm:pb-8">
             <div className="text-center">
-              <p className="text-5xl font-bold text-primary">{result.totalScore}</p>
+              <p className="text-4xl sm:text-5xl font-semibold tracking-tight text-foreground tabular-nums">{result.totalScore}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 / {result.maxScore} points
               </p>

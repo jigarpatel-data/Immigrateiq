@@ -188,7 +188,7 @@ function BreakdownRow({
   return (
     <div className={cn("flex justify-between", className)}>
       <span>{label}</span>
-      <span>{value}</span>
+      <span className="tabular-nums">{value}</span>
     </div>
   );
 }
@@ -207,7 +207,7 @@ function BreakdownSection({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="space-y-1.5">
-      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left font-semibold hover:bg-muted/50">
+      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left font-medium hover:bg-muted/50">
         <span className="flex min-w-0 items-center gap-1.5">
           <ChevronDown
             className={cn(
@@ -288,8 +288,8 @@ function ScoreSummary({
   return (
     <Card className="border-primary/40 bg-primary/5">
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">Your CRS score</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] sm:text-base font-medium text-foreground">Your CRS score</CardTitle>
+        <CardDescription className="text-xs sm:text-[13px]">
           {saved
             ? "Saved to Dashboard as CRS Score (AI). Restart will not remove that saved score."
             : "Not on your Dashboard until you save. Restart only clears this interview."}
@@ -313,7 +313,7 @@ function ScoreSummary({
         )}
 
         <div>
-          <p className="text-3xl font-bold tabular-nums">{result.total_crs}</p>
+          <p className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground tabular-nums">{result.total_crs}</p>
           <p className="mt-1 text-xs text-muted-foreground">Total points (out of 1,270)</p>
           <p className="mt-1 text-xs text-muted-foreground">
             This is an estimate only. Official CRS scores are determined by IRCC.
@@ -623,7 +623,7 @@ export function CrsAiInterviewChat() {
                       <Bot className="h-4 w-4" />
                     </AvatarFallback>
                   </Avatar>
-                  <p className="text-base font-medium leading-relaxed">{progress.currentLabel}</p>
+                  <p className="text-sm font-medium leading-relaxed">{progress.currentLabel}</p>
                 </div>
 
                 {liveHelp.length > 0 && (

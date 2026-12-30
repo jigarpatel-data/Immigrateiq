@@ -5,7 +5,12 @@ import type { Draw } from "@/lib/draw-types";
 import { getSupabaseConfigError, getSupabaseServerClient } from "@/lib/supabase/server-client";
 import { AuthError, requireAuth } from "@/lib/auth-server";
 
-const PAGE_SIZE = 1000;
+const RAW_BATCH_SIZE = 1000;
+const DEFAULT_UNIQUE_DRAWS = 25;
+const MAX_UNIQUE_DRAWS = 100;
+const WAVE_CONCURRENCY = 4;
+const MAX_RAW_ROWS = 40000;
+const UNSPECIFIED_NOC = "Not specified";
 
 /** Filter dropdown metadata changes rarely — cache on the server between navigations. */
 const DRAW_FILTER_REVALIDATE_SEC = 600;
@@ -43,10 +48,6 @@ type DbDrawRow = {
   occupation: unknown;
   noc_code: unknown;
   teer_category: unknown;
-  stream_id: unknown;
-  tie_breaking_time: unknown;
-  rank_needed: unknown;
-  details: unknown;
 };
 
 function toText(value: unknown): string {
@@ -61,21 +62,30 @@ function toText(value: unknown): string {
   }
 }
 
-function toDrawFields(row: DbDrawRow): Omit<Draw, "id"> {
+function getRawRowGroupKey(row: DbDrawRow): string {
+  const id = toText(row.draw_id);
+  if (id) return id;
+  return `${toText(row.draw_date)}|${toText(row.program_name)}|${toText(row.category)}|${toText(row.score)}|${toText(row.total_draw_invitations)}`;
+}
+
+function formatRowNocEntry(
+  row: Pick<DbDrawRow, "occupation" | "noc_code" | "teer_category">
+): string {
+  return [toText(row.occupation), toText(row.noc_code), toText(row.teer_category)]
+    .filter(Boolean)
+    .join(" | ");
+}
+
+function formatGroupedNoc(matchedNocs: string[]): string {
+  if (matchedNocs.length === 0) return UNSPECIFIED_NOC;
+  if (matchedNocs.length === 1) return matchedNocs[0];
+  if (matchedNocs.length === 2) return matchedNocs.join(" • ");
+  return `${matchedNocs.slice(0, 2).join(" • ")} (+${matchedNocs.length - 2} more)`;
+}
+
+function toGroupedDrawFields(row: DbDrawRow, matchedNocs: string[]): Omit<Draw, "id"> {
   const score = toText(row.score) || undefined;
   const invites = toText(row.total_draw_invitations) || undefined;
-
-  const rankNeeded = toText(row.rank_needed) || undefined;
-  const nocParts = [toText(row.occupation), toText(row.noc_code), toText(row.teer_category)].filter(Boolean);
-  const nocOther = nocParts.join(" | ");
-  const detailMeta = [
-    toText(row.stream_id) ? `Stream: ${toText(row.stream_id)}` : undefined,
-    toText(row.tie_breaking_time) ? `Tie Break: ${toText(row.tie_breaking_time)}` : undefined,
-    rankNeeded ? `Rank Needed: ${rankNeeded}` : undefined,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const mergedDetails = [toText(row.details), detailMeta].filter(Boolean).join("\n\n");
 
   return {
     "Draw Date": toText(row.draw_date),
@@ -83,10 +93,11 @@ function toDrawFields(row: DbDrawRow): Omit<Draw, "id"> {
     Category: toText(row.category),
     Score: score,
     "Total Draw Invitations": invites,
-    "NOC/Other": nocOther || "Not specified",
+    "NOC/Other": formatGroupedNoc(matchedNocs),
     URL: "https://www.canada.ca/en/immigration-refugees-citizenship.html",
-    Details: mergedDetails || undefined,
+    Details: undefined,
     Notes: undefined,
+    matchedNocs,
   };
 }
 
@@ -113,9 +124,15 @@ function isFirstPageUnfilteredDraws(offset: string | undefined, filters?: Supaba
   return provinceOk && categoryOk && nocOk;
 }
 
+function clampUniqueLimit(limit?: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_UNIQUE_DRAWS;
+  return Math.max(1, Math.min(MAX_UNIQUE_DRAWS, Math.floor(limit)));
+}
+
 async function fetchSupabaseDrawsUncached(
   offset?: string,
-  filters?: SupabaseDrawsFilter
+  filters?: SupabaseDrawsFilter,
+  limit?: number
 ): Promise<SupabaseDrawsResult> {
   const configError = getSupabaseConfigError();
   if (configError) return { error: configError };
@@ -127,60 +144,155 @@ async function fetchSupabaseDrawsUncached(
   if (!table) {
     return { error: "SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server." };
   }
-  const pageOffset = Math.max(0, parseInt(offset ?? "0", 10) || 0);
-  const end = pageOffset + PAGE_SIZE;
 
-  let q = supabase
-    .from(table)
-    .select(
-      "draw_id, draw_date, stream_id, score, total_draw_invitations, tie_breaking_time, rank_needed, details, category, program_name, occupation, noc_code, teer_category"
-    )
-    .order("draw_date", { ascending: false })
-    .range(pageOffset, end);
+  const targetUniqueDraws = clampUniqueLimit(limit);
+  const startRawOffset = Math.max(0, parseInt(offset ?? "0", 10) || 0);
+  const normalizedProvince =
+    filters?.province && filters.province !== "All"
+      ? normalizeFilterValue(filters.province)
+      : undefined;
+  const normalizedCategory =
+    filters?.category && filters.category !== "All"
+      ? normalizeFilterValue(filters.category)
+      : undefined;
+  const sanitizedSearch = filters?.nocOccupationSearch
+    ? sanitizeSearchTerm(filters.nocOccupationSearch)
+    : "";
 
-  if (filters?.province && filters.province !== "All") {
-    q = q.eq("program_name", normalizeFilterValue(filters.province));
-  }
-  if (filters?.category && filters.category !== "All") {
-    q = q.eq("category", normalizeFilterValue(filters.category));
-  }
-  if (filters?.nocOccupationSearch) {
-    const s = sanitizeSearchTerm(filters.nocOccupationSearch);
-    if (s.length > 0) {
-      const p = `%${s}%`;
+  const fetchBatch = async (batchStart: number) => {
+    let q = supabase
+      .from(table)
+      .select(
+        "draw_id, draw_date, score, total_draw_invitations, category, program_name, occupation, noc_code, teer_category"
+      )
+      .order("draw_date", { ascending: false })
+      .order("draw_id", { ascending: false })
+      .order("noc_code", { ascending: true })
+      .range(batchStart, batchStart + RAW_BATCH_SIZE - 1);
+
+    if (normalizedProvince) {
+      q = q.eq("program_name", normalizedProvince);
+    }
+    if (normalizedCategory) {
+      q = q.eq("category", normalizedCategory);
+    }
+    if (sanitizedSearch.length > 0) {
+      const p = `%${sanitizedSearch}%`;
       q = q.or(`occupation.ilike.${p},noc_code.ilike.${p}`);
+    }
+
+    const { data, error } = await q;
+    return { batchStart, data: (data ?? []) as DbDrawRow[], error };
+  };
+
+  type GroupedEntry = {
+    id: string;
+    sample: DbDrawRow;
+    nocs: string[];
+    nocSet: Set<string>;
+  };
+
+  const groupOrder: string[] = [];
+  const groups = new Map<string, GroupedEntry>();
+
+  let rawCursor = startRawOffset;
+  let scannedRows = 0;
+  let reachedEnd = false;
+  let foundOverflowDraw = false;
+  let nextOffset: string | undefined;
+
+  while (!foundOverflowDraw && !reachedEnd && scannedRows < MAX_RAW_ROWS) {
+    const waveCount = rawCursor === startRawOffset ? 1 : WAVE_CONCURRENCY;
+    const waveStarts = Array.from(
+      { length: waveCount },
+      (_, idx) => rawCursor + idx * RAW_BATCH_SIZE
+    );
+    const waveResults = await Promise.all(waveStarts.map((start) => fetchBatch(start)));
+
+    for (const batch of waveResults) {
+      if (batch.error) {
+        console.error("[getSupabaseDraws]", batch.error);
+        return { error: batch.error.message || "Failed to load draws from Supabase." };
+      }
+
+      const rows = batch.data;
+      if (rows.length === 0) {
+        reachedEnd = true;
+        break;
+      }
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const key = getRawRowGroupKey(row);
+        let entry = groups.get(key);
+
+        if (!entry) {
+          if (groups.size >= targetUniqueDraws) {
+            nextOffset = String(batch.batchStart + i);
+            foundOverflowDraw = true;
+            break;
+          }
+          entry = {
+            id: toText(row.draw_id) || `draw-${batch.batchStart + i}`,
+            sample: row,
+            nocs: [],
+            nocSet: new Set(),
+          };
+          groups.set(key, entry);
+          groupOrder.push(key);
+        }
+
+        const nocEntry = formatRowNocEntry(row);
+        if (nocEntry && nocEntry !== UNSPECIFIED_NOC && !entry.nocSet.has(nocEntry)) {
+          entry.nocSet.add(nocEntry);
+          entry.nocs.push(nocEntry);
+        }
+      }
+
+      if (foundOverflowDraw) {
+        break;
+      }
+
+      rawCursor = batch.batchStart + rows.length;
+      scannedRows += rows.length;
+
+      if (rows.length < RAW_BATCH_SIZE) {
+        reachedEnd = true;
+        break;
+      }
+      if (scannedRows >= MAX_RAW_ROWS) {
+        break;
+      }
     }
   }
 
-  const { data, error } = await q;
-
-  if (error) {
-    console.error("[getSupabaseDraws]", error);
-    return { error: error.message || "Failed to load draws from Supabase." };
+  if (!foundOverflowDraw && !reachedEnd) {
+    nextOffset = String(rawCursor);
   }
 
-  const rows = (data ?? []) as DbDrawRow[];
-  const hasMore = rows.length > PAGE_SIZE;
-  const slice = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-  const draws = slice.map((row, index) => ({
-    id: toText(row.draw_id) || `draw-${pageOffset + index}`,
-    fields: toDrawFields(row),
-  }));
+  const draws = groupOrder.map((key) => {
+    const entry = groups.get(key)!;
+    return {
+      id: entry.id,
+      fields: toGroupedDrawFields(entry.sample, entry.nocs),
+    };
+  });
 
   return {
     draws,
-    offset: hasMore ? String(pageOffset + PAGE_SIZE) : undefined,
+    offset: nextOffset,
   };
 }
 
 /**
- * Paginated draws from Supabase. Expects a **view or table** with columns:
- * draw_id, draw_date, stream_id, score, total_draw_invitations, tie_breaking_time, rank_needed,
- * details, category, program_name, occupation, noc_code, teer_category
+ * Paginated, grouped draws from Supabase. Expects a **view or table** with columns:
+ * draw_id, draw_date, score, total_draw_invitations, details, category, program_name,
+ * occupation, noc_code, teer_category
  */
 export async function getSupabaseDraws(
   offset?: string,
-  filters?: SupabaseDrawsFilter
+  filters?: SupabaseDrawsFilter,
+  limit?: number
 ): Promise<SupabaseDrawsResult> {
   try {
     await requireAuth();
@@ -194,15 +306,16 @@ export async function getSupabaseDraws(
     return { error: "SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server." };
   }
 
-  if (isFirstPageUnfilteredDraws(offset, filters)) {
+  const isDefaultLimit = limit === undefined || clampUniqueLimit(limit) === DEFAULT_UNIQUE_DRAWS;
+  if (isFirstPageUnfilteredDraws(offset, filters) && isDefaultLimit) {
     return unstable_cache(
-      async () => fetchSupabaseDrawsUncached(undefined, undefined),
-      ["draw-tracker-first-page", table],
+      async () => fetchSupabaseDrawsUncached(undefined, undefined, DEFAULT_UNIQUE_DRAWS),
+      ["draw-tracker-first-page-v2", table],
       { revalidate: DRAW_FIRST_PAGE_REVALIDATE_SEC }
     )();
   }
 
-  return fetchSupabaseDrawsUncached(offset, filters);
+  return fetchSupabaseDrawsUncached(offset, filters, limit);
 }
 
 const DISTINCT_SCAN_PAGE = 1000;
@@ -318,9 +431,11 @@ export async function getSupabaseDistinctCategories(): Promise<{ values?: string
   })();
 }
 
+const MAX_DRAW_DETAIL_ROWS = 10000;
+
 export async function getSupabaseDrawDetails(
   drawId: string
-): Promise<{ details?: string; error?: string }> {
+): Promise<{ details?: string; occupations?: string[]; error?: string }> {
   try {
     await requireAuth();
   } catch (e) {
@@ -337,18 +452,50 @@ export async function getSupabaseDrawDetails(
   if (!table) {
     return { error: "SUPABASE_DRAWS_TABLE is not set." };
   }
-  const { data, error } = await supabase
-    .from(table)
-    .select("details")
-    .eq("draw_id", drawId)
-    .limit(1)
-    .maybeSingle();
 
-  if (error) {
-    console.error("[getSupabaseDrawDetails]", error);
-    return { error: "Failed to fetch draw details." };
+  let detailsText = "";
+  const occupations: string[] = [];
+  const occupationSet = new Set<string>();
+  let offset = 0;
+
+  while (offset < MAX_DRAW_DETAIL_ROWS) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("details, occupation, noc_code, teer_category")
+      .eq("draw_id", drawId)
+      .order("noc_code", { ascending: true })
+      .range(offset, offset + RAW_BATCH_SIZE - 1);
+
+    if (error) {
+      console.error("[getSupabaseDrawDetails]", error);
+      return { error: "Failed to fetch draw details." };
+    }
+
+    const rows = (data ?? []) as Array<{
+      details?: string | null;
+      occupation: unknown;
+      noc_code: unknown;
+      teer_category: unknown;
+    }>;
+
+    for (const row of rows) {
+      if (!detailsText) {
+        const d = toText(row.details);
+        if (d) detailsText = d;
+      }
+      const nocEntry = formatRowNocEntry(row);
+      if (nocEntry && nocEntry !== UNSPECIFIED_NOC && !occupationSet.has(nocEntry)) {
+        occupationSet.add(nocEntry);
+        occupations.push(nocEntry);
+      }
+    }
+
+    if (rows.length < RAW_BATCH_SIZE) break;
+    offset += RAW_BATCH_SIZE;
   }
 
-  const details = (data as { details?: string | null } | null)?.details;
-  return { details: details?.trim() ? details : "No additional details available." };
+  return {
+    details: detailsText || "No additional details available.",
+    occupations,
+  };
 }

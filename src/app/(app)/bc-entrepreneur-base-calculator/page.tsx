@@ -239,7 +239,7 @@ function BreakdownItem({
     >
       <span
         className={`text-sm ${
-          indented ? "text-muted-foreground/90" : "font-medium text-foreground"
+          indented ? "font-normal text-muted-foreground" : "font-normal text-foreground/90"
         }`}
       >
         {label}
@@ -256,10 +256,10 @@ function BreakdownItem({
       <span
         className={`tabular-nums text-sm shrink-0 ${
           !meetsMin
-            ? "font-semibold text-destructive"
+            ? "font-medium text-destructive"
             : indented
-              ? "text-muted-foreground"
-              : "font-semibold text-foreground"
+              ? "font-normal text-muted-foreground"
+              : "font-medium text-foreground"
         }`}
       >
         {maxPoints != null
@@ -288,7 +288,7 @@ function FieldSelect<T extends string>({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
-        <Label className="text-base font-semibold text-primary leading-relaxed">
+        <Label className="text-sm font-normal text-foreground/90 leading-snug">
           {label}
         </Label>
         {tooltip ? (
@@ -314,7 +314,7 @@ function FieldSelect<T extends string>({
         value={value || "select"}
         onValueChange={(v) => onChange(v === "select" ? "" : (v as T))}
       >
-        <SelectTrigger className="h-auto min-h-11 py-2 text-left text-sm sm:text-base">
+        <SelectTrigger className="h-auto min-h-10 py-2 text-left text-sm">
           <SelectValue placeholder="Select..." />
         </SelectTrigger>
         <SelectContent className="max-w-[min(92vw,36rem)]">
@@ -326,7 +326,7 @@ function FieldSelect<T extends string>({
           ))}
         </SelectContent>
       </Select>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground leading-relaxed">{hint}</p> : null}
     </div>
   );
 }
@@ -358,10 +358,10 @@ function YesNoRow({
     >
       <div className="space-y-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Label id={id} className="text-sm font-semibold text-foreground">
+          <Label id={id} className="text-sm font-normal text-foreground leading-snug">
             {label}
           </Label>
-          <Badge variant="secondary" className="text-xs font-medium tabular-nums">
+          <Badge variant="secondary" className="text-xs font-normal tabular-nums">
             {pointsBadge}
           </Badge>
           {tooltip ? (
@@ -749,7 +749,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
       ? `${formatBcEiScore(points)} / ${max} pts${min != null ? ` · min ${min}` : ""}`
       : `Max ${max} pts${min != null ? ` · min ${min}` : ""}`;
     return (
-      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal tabular-nums text-muted-foreground">
         {label}
       </span>
     );
@@ -760,39 +760,39 @@ export default function BcEntrepreneurBaseCalculatorPage() {
       {/* ─── Header & Stream Requirements ───────────────────────────────────── */}
       <div className="space-y-4">
         <div className="space-y-2">
-          <p className="max-w-3xl text-muted-foreground text-base leading-relaxed">
+          <p className="max-w-3xl text-sm text-muted-foreground leading-relaxed">
             Estimate your BC PNP Entrepreneur Immigration – Base stream registration score
-            (max <strong className="text-foreground">200 points</strong>: 120 Self-Declared +
+            (max <span className="font-medium text-foreground">200 points</span>: 120 Self-Declared +
             80 Business Concept). Based on Part 5 of the{" "}
-            <strong className="text-foreground">
+            <span className="font-medium text-foreground">
               EI – Base Program Guide (effective May 27, 2024)
-            </strong>
+            </span>
             .
           </p>
           <CalculatorEstimateDisclaimer />
         </div>
 
-        <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm flex items-start gap-3">
+        <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-xs sm:text-sm flex items-start gap-3">
           <Info className="h-4 w-4 text-accent shrink-0 mt-0.5" aria-hidden />
           <p className="text-foreground/90 leading-relaxed">
-            <strong className="text-foreground">Key minimums to qualify:</strong> $600,000+
+            <span className="font-medium text-foreground">Key minimums to qualify:</span> $600,000+
             verifiable personal net worth · $200,000+ eligible personal investment (plus
             $50,000+ expansion if buying an existing business) · at least 33.33% ownership
             (or $1M+ equity) · 1+ FTE job for a Canadian citizen/PR · active day-to-day
             management within 50 km of the business · minimum{" "}
-            <strong>{BC_EI_BASE_MIN_BUSINESS_CONCEPT}</strong> pts in Business Concept and{" "}
-            <strong>{BC_EI_BASE_MIN_TOTAL}</strong> pts overall.
+            <span className="font-medium text-foreground">{BC_EI_BASE_MIN_BUSINESS_CONCEPT}</span> pts in Business Concept and{" "}
+            <span className="font-medium text-foreground">{BC_EI_BASE_MIN_TOTAL}</span> pts overall.
           </p>
         </div>
       </div>
 
       {/* ─── Part 5.1: Self-Declared Scores (Max 120) ───────────────────────── */}
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
-          <h2 className="text-lg font-bold text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+          <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
             Part 5.1: Self-Declared Scores
           </h2>
-          <Badge variant="outline" className="tabular-nums">
+          <Badge variant="outline" className="text-xs font-normal tabular-nums">
             {hasCalculated
               ? `${formatBcEiScore(result.selfDeclaredTotal)} / ${BC_EI_BASE_MAX_SELF_DECLARED} pts`
               : `Max ${BC_EI_BASE_MAX_SELF_DECLARED} pts`}
@@ -803,8 +803,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Briefcase className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Briefcase className="h-4 w-4 shrink-0 text-accent/90" />
                 5.1 (A) Experience &amp; Business Ownership
               </CardTitle>
               {renderSectionBadge(
@@ -872,8 +872,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Wallet className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Wallet className="h-4 w-4 shrink-0 text-accent/90" />
                 5.1 (B) Personal Net Worth
               </CardTitle>
               {renderSectionBadge(
@@ -917,8 +917,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <DollarSign className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <DollarSign className="h-4 w-4 shrink-0 text-accent/90" />
                 5.1 (C) Total Personal Investment
               </CardTitle>
               {renderSectionBadge(
@@ -950,8 +950,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Users className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Users className="h-4 w-4 shrink-0 text-accent/90" />
                 5.1 (D) Jobs Created / Maintained
               </CardTitle>
               {renderSectionBadge(
@@ -984,8 +984,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <MapPin className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <MapPin className="h-4 w-4 shrink-0 text-accent/90" />
                 5.1 (E) B.C. Development Region
               </CardTitle>
               {renderSectionBadge(
@@ -1019,12 +1019,12 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-semibold text-foreground leading-snug">
+                      <span className="text-sm font-medium text-foreground leading-snug">
                         {opt.label}
                       </span>
                       <Badge
                         variant={selected ? "secondary" : "outline"}
-                        className="text-xs font-medium tabular-nums shrink-0"
+                        className="text-xs font-normal tabular-nums shrink-0"
                       >
                         {opt.points} pts
                       </Badge>
@@ -1043,8 +1043,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Globe className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Globe className="h-4 w-4 shrink-0 text-accent/90" />
                 5.1 (F) Adaptability Factors
               </CardTitle>
               {renderSectionBadge(
@@ -1062,7 +1062,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
             <div className="space-y-3">
               <Label
                 id="ei-language"
-                className="text-base font-semibold text-primary block leading-relaxed"
+                className="text-sm font-normal text-foreground/90 block leading-snug"
               >
                 Language proficiency (English or French)
               </Label>
@@ -1080,7 +1080,9 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                       variant={selected ? "accentSoft" : "outline"}
                       aria-pressed={selected}
                       onClick={() => updateInput({ languageProficiency: opt.value })}
-                      className="h-auto min-h-11 py-2 text-sm font-medium whitespace-normal"
+                      className={`h-auto min-h-10 py-2 text-sm whitespace-normal leading-tight ${
+                        selected ? "font-medium" : "font-normal"
+                      }`}
                     >
                       {opt.shortLabel} ({opt.points} pts)
                     </Button>
@@ -1211,11 +1213,11 @@ export default function BcEntrepreneurBaseCalculatorPage() {
 
       {/* ─── Part 5.2: Business Concept Scoring (Max 80, Min 40) ────────────── */}
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
-          <h2 className="text-lg font-bold text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+          <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
             Part 5.2: Business Concept Scoring (Self-Estimate)
           </h2>
-          <Badge variant="outline" className="tabular-nums">
+          <Badge variant="outline" className="text-xs font-normal tabular-nums">
             {hasCalculated
               ? `${formatBcEiScore(result.businessConceptTotal)} / ${BC_EI_BASE_MAX_BUSINESS_CONCEPT} pts · min ${BC_EI_BASE_MIN_BUSINESS_CONCEPT}`
               : `Max ${BC_EI_BASE_MAX_BUSINESS_CONCEPT} pts · min ${BC_EI_BASE_MIN_BUSINESS_CONCEPT}`}
@@ -1238,8 +1240,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Building2 className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Building2 className="h-4 w-4 shrink-0 text-accent/90" />
                 5.2 (B) Commercial Viability
               </CardTitle>
               {renderSectionBadge(
@@ -1254,7 +1256,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
               <div className="flex items-center gap-1.5">
                 <Label
                   id="ei-business-model"
-                  className="text-base font-semibold text-primary leading-relaxed"
+                  className="text-sm font-normal text-foreground/90 leading-snug"
                 >
                   (a) Business model
                 </Label>
@@ -1297,12 +1299,12 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="text-sm font-medium text-foreground">
                           {opt.label}
                         </span>
                         <Badge
                           variant={selected ? "secondary" : "outline"}
-                          className="text-xs tabular-nums shrink-0"
+                          className="text-xs font-normal tabular-nums shrink-0"
                         >
                           {opt.points} pts
                         </Badge>
@@ -1321,7 +1323,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
               <div className="flex items-center gap-1.5">
                 <Label
                   id="ei-market-product"
-                  className="text-base font-semibold text-primary leading-relaxed"
+                  className="text-sm font-normal text-foreground/90 leading-snug"
                 >
                   (b) Market and products / services
                 </Label>
@@ -1358,7 +1360,9 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                       onClick={() =>
                         updateInput({ marketProduct: opt.value as BcEiMarketProduct })
                       }
-                      className="h-auto min-h-12 py-2.5 px-4 text-left justify-between gap-3 whitespace-normal"
+                      className={`h-auto min-h-11 py-2.5 px-4 text-left justify-between gap-3 whitespace-normal ${
+                        selected ? "font-medium" : "font-normal"
+                      }`}
                     >
                       <span className="text-xs sm:text-sm font-medium leading-snug">
                         {opt.label}
@@ -1412,7 +1416,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
             {/* Risk Factors (0 or 2) */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="text-base font-semibold text-primary leading-relaxed">
+                <Label className="text-sm font-normal text-foreground/90 leading-snug">
                   (f) Risk factors
                 </Label>
                 <Badge
@@ -1466,8 +1470,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Award className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Award className="h-4 w-4 shrink-0 text-accent/90" />
                 5.2 (C) Transferability of Skills
               </CardTitle>
               {renderSectionBadge(
@@ -1475,11 +1479,11 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                 BC_EI_BASE_SECTION_MAX.transferabilityOfSkills
               )}
             </div>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-[13px] leading-relaxed">
               Similarity of your past 10 years of experience to the proposed B.C. business
               using NAICS codes:{" "}
-              <strong className="text-foreground">Direct</strong> = same first 4 digits ·{" "}
-              <strong className="text-foreground">Related</strong> = same first 3 digits.
+              <span className="font-medium text-foreground">Direct</span> = same first 4 digits ·{" "}
+              <span className="font-medium text-foreground">Related</span> = same first 3 digits.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
@@ -1508,7 +1512,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                 <span className="text-muted-foreground">
                   Combined formula preview:
                 </span>
-                <span className="font-semibold tabular-nums text-foreground">
+                <span className="font-medium tabular-nums text-foreground">
                   {formatBcEiScore(liveTransferCalc.total)} /{" "}
                   {BC_EI_BASE_SECTION_MAX.transferabilityOfSkills} pts
                 </span>
@@ -1526,8 +1530,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <TrendingUp className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <TrendingUp className="h-4 w-4 shrink-0 text-accent/90" />
                 5.2 (D) Economic Benefits
               </CardTitle>
               {renderSectionBadge(
@@ -1541,7 +1545,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Label className="text-base font-semibold text-primary leading-relaxed">
+                  <Label className="text-sm font-normal text-foreground/90 leading-snug">
                     (a) Key sectors &amp; significant economic benefits
                   </Label>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -1550,14 +1554,14 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                     pts.
                   </p>
                 </div>
-                <Badge variant="secondary" className="text-xs tabular-nums shrink-0">
+                <Badge variant="secondary" className="text-xs font-normal tabular-nums shrink-0">
                   {liveKeySectorPts} / 23 pts
                 </Badge>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Key Sectors ({input.keySectors.length} selected)
                   </p>
                   {input.keySectors.length > 0 && (
@@ -1594,7 +1598,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Significant Economic Benefits ({input.significantBenefits.length}{" "}
                     selected)
                   </p>
@@ -1691,17 +1695,17 @@ export default function BcEntrepreneurBaseCalculatorPage() {
       {hasCalculated && (
         <Card className="border-primary/50 rounded-2xl shadow-sm">
           <CardHeader className="px-6 pt-6 sm:px-8 sm:pt-8">
-            <CardTitle className="text-lg font-semibold text-primary">
+            <CardTitle className="text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
               Your estimated BC Entrepreneur – Base score
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-[13px] leading-relaxed">
               Registration score breakdown (max 200 points)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 px-6 pb-6 sm:px-8 sm:pb-8">
             <div className="text-center space-y-3">
               <div>
-                <p className="text-5xl font-bold text-primary tabular-nums">
+                <p className="text-4xl sm:text-5xl font-semibold tracking-tight text-foreground tabular-nums">
                   {formatBcEiScore(result.totalScore)}
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -1751,7 +1755,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
               <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex items-start gap-3">
                 <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
                 <div className="space-y-1 text-sm">
-                  <p className="font-semibold text-foreground">
+                  <p className="font-medium text-foreground">
                     Meets Qualified Pool Minimums
                   </p>
                   <p className="text-muted-foreground leading-relaxed">
@@ -1763,7 +1767,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
               </div>
             ) : (
               <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-destructive font-semibold text-sm">
+                <div className="flex items-center gap-2 text-destructive font-medium text-sm">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>
                     Does Not Qualify ({result.disqualificationReasons.length}{" "}
@@ -1783,7 +1787,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
             {/* Advisories */}
             {result.advisories.length > 0 && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-semibold text-sm">
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-medium text-sm">
                   <Info className="h-4 w-4 shrink-0" />
                   <span>Important Program Notes</span>
                 </div>
@@ -1798,7 +1802,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
             {/* Itemized Breakdown */}
             <div className="space-y-4">
               <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pb-1">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground pb-1">
                   Part 5.1 — Self-Declared Scores (Max 120)
                 </p>
                 <BreakdownItem
@@ -1881,7 +1885,7 @@ export default function BcEntrepreneurBaseCalculatorPage() {
               </div>
 
               <div className="space-y-1 pt-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pb-1">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground pb-1">
                   Part 5.2 — Business Concept Scoring (Max 80 · Min 40)
                 </p>
                 <BreakdownItem
@@ -1991,8 +1995,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                 className="flex w-full items-center justify-between gap-3 text-left"
               >
                 <div className="space-y-1">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-primary">
-                    <FileWarning className="h-4 w-4 text-accent" />
+                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <FileWarning className="h-4 w-4 shrink-0 text-accent/90" />
                     Section 2.3(B): Ineligible Businesses
                   </CardTitle>
                   <CardDescription>
@@ -2029,8 +2033,8 @@ export default function BcEntrepreneurBaseCalculatorPage() {
                 className="flex w-full items-center justify-between gap-3 text-left"
               >
                 <div className="space-y-1">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-primary">
-                    <Languages className="h-4 w-4 text-accent" />
+                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <Languages className="h-4 w-4 shrink-0 text-accent/90" />
                     Section 2.1(C): Minimum Language Test Scores (CLB 4)
                   </CardTitle>
                   <CardDescription>

@@ -113,8 +113,8 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label className="text-base font-semibold text-primary block leading-relaxed">
+      <div className="space-y-1.5">
+        <Label className="text-sm font-normal text-foreground/90 block leading-snug">
           How do you want to enter language ability?
         </Label>
         <Select
@@ -134,7 +134,7 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
             })
           }
         >
-          <SelectTrigger className="h-11 text-base">
+          <SelectTrigger className="h-10 text-sm">
             <SelectValue placeholder="Select..." />
           </SelectTrigger>
           <SelectContent>
@@ -149,7 +149,7 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
 
       {value.mode === "clb" && (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             If you tested in both English and French, use the higher of the two tests for each
             ability. Scoring uses your lowest CLB across the four modules.
           </p>
@@ -158,8 +158,8 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
               const field = clbField(mod);
               const current = value[field];
               return (
-                <div key={mod} className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">
+                <div key={mod} className="space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     {MODULE_LABEL[mod]} CLB
                   </Label>
                   <Select
@@ -170,7 +170,7 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
                       })
                     }
                   >
-                    <SelectTrigger className="h-11 text-base">
+                    <SelectTrigger className="h-10 text-sm">
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -191,8 +191,8 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
 
       {value.mode === "test_scores" && (
         <>
-          <div className="space-y-2">
-            <Label className="text-base font-semibold text-primary block leading-relaxed">
+          <div className="space-y-1.5">
+            <Label className="text-sm font-normal text-foreground/90 block leading-snug">
               Language test
             </Label>
             <Select
@@ -207,7 +207,7 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
                 })
               }
             >
-              <SelectTrigger className="h-11 text-base">
+              <SelectTrigger className="h-10 text-sm">
                 <SelectValue placeholder="Select..." />
               </SelectTrigger>
               <SelectContent>
@@ -228,8 +228,8 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
                 const opts = getModuleScoreOptions(value.testType as LanguageTestType, mod);
                 const current = value[field];
                 return (
-                  <div key={mod} className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">
+                  <div key={mod} className="space-y-1.5">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       {MODULE_LABEL[mod]} score (
                       {LANGUAGE_TEST_OPTIONS.find((t) => t.value === value.testType)?.label})
                     </Label>
@@ -241,7 +241,7 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
                         onChange(next);
                       }}
                     >
-                      <SelectTrigger className="h-11 text-base">
+                      <SelectTrigger className="h-10 text-sm">
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
                       <SelectContent className="max-h-72">
@@ -260,15 +260,15 @@ export function OwpsLanguageScoreFields({ value, onChange }: Props) {
           ) : null}
 
           {preview && (
-            <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-              <p className="font-medium">Converted CLB / NCLC</p>
-              <p className="mt-1 text-muted-foreground">
+            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs sm:text-sm">
+              <p className="font-medium text-foreground">Converted CLB / NCLC</p>
+              <p className="mt-1 text-muted-foreground tabular-nums">
                 R {preview.reading} · W {preview.writing} · L {preview.listening} · S{" "}
                 {preview.speaking}
               </p>
-              <p className="mt-1">
+              <p className="mt-1 text-muted-foreground">
                 Lowest (used for points):{" "}
-                <span className="font-medium text-foreground">CLB {preview.lowest}</span>
+                <span className="font-medium text-foreground tabular-nums">CLB {preview.lowest}</span>
               </p>
             </div>
           )}

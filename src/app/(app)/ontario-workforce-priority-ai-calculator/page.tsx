@@ -12,10 +12,7 @@ function OwpsAiCalculatorPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Ontario Workforce Priority AI Interview
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             Premium conversational EOI calculator — same scoring factors as the classic form,
             with help when you get stuck. Starts by asking how you are applying.
           </p>

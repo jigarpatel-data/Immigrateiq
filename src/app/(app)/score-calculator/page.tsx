@@ -8,18 +8,16 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const calculators = [
+const calculators: Array<{
+  title: string;
+  description: string;
+  href: string;
+  premium?: boolean;
+}> = [
   {
     title: "CRS Calculator",
     description: "Calculate your Comprehensive Ranking System score for Express Entry.",
     href: "/crs-calculator",
-  },
-  {
-    title: "CRS AI Interview",
-    description:
-      "Premium conversational CRS interview — same questions as the form, with AI help when you get stuck.",
-    href: "/crs-ai-calculator?mode=interview",
-    premium: true,
   },
   {
     title: "Ontario Workforce Priority Stream",
@@ -45,14 +43,26 @@ const calculators = [
       "Choose Skilled Worker in Manitoba or Skilled Worker Overseas, check your entry eligibility, and calculate your 1,000-point MPNP EOI ranking score.",
     href: "/manitoba-eoi-calculator",
   },
-  // Note: /ontario-workforce-priority-ai-calculator is kept intact but intentionally hidden from the hub.
+  {
+    title: "Saskatchewan PNP (SINP) Calculator",
+    description:
+      "Calculate your SINP International Skilled Worker score (out of 110 points; 60+ to qualify) for Express Entry, Occupations In-Demand, and Employment Offer.",
+    href: "/saskatchewan-sinp-calculator",
+  },
+  {
+    title: "Alberta PNP (AAIP) Calculator",
+    description:
+      "Calculate your AAIP Worker Expression of Interest (EOI) score out of 100 points across Human Capital (69) and Economic (31) factors.",
+    href: "/alberta-eoi-calculator",
+  },
+  // Note: /crs-ai-calculator and /ontario-workforce-priority-ai-calculator are kept intact but intentionally hidden from the hub.
 ];
 
 export default function ScoreCalculatorPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8">
       <div>
-        <p className="text-muted-foreground text-base leading-relaxed">
+        <p className="text-sm text-muted-foreground leading-relaxed">
           Choose a calculator to estimate your immigration score.
         </p>
       </div>
@@ -61,19 +71,21 @@ export default function ScoreCalculatorPage() {
         {calculators.map((calc) => (
           <Card
             key={calc.title}
-            className="hover:border-primary/50 hover:shadow-md transition-all cursor-pointer flex flex-col"
+            className="editorial-card-lift hover:border-accent/50 transition-all cursor-pointer flex flex-col"
           >
-            <Link href={calc.href}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg flex items-center gap-2 flex-wrap">
-                  {calc.title}
-                  {calc.premium ? (
-                    <span className="text-xs font-normal rounded-md bg-primary/15 text-primary px-1.5 py-0.5">
+            <Link href={calc.href} className="flex flex-1 flex-col">
+              <CardHeader className="p-5 sm:p-6 space-y-2 flex-1">
+                {calc.premium ? (
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.08em] rounded-full border border-accent/40 bg-accent/10 text-accent px-2 py-0.5 dark:font-body dark:normal-case dark:tracking-normal dark:rounded-md dark:border-transparent dark:bg-primary/15 dark:text-primary">
                       Premium
                     </span>
-                  ) : null}
+                  </div>
+                ) : null}
+                <CardTitle className="text-[15px] font-medium leading-snug tracking-[-0.01em] text-foreground dark:font-body">
+                  {calc.title}
                 </CardTitle>
-                <CardDescription className="text-sm leading-relaxed">
+                <CardDescription className="text-xs sm:text-[13px] leading-relaxed text-muted-foreground">
                   {calc.description}
                 </CardDescription>
               </CardHeader>

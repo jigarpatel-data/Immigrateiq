@@ -188,14 +188,14 @@ function BreakdownItem({
     >
       <span
         className={`text-sm ${
-          indented ? "text-muted-foreground/90" : "font-medium text-foreground"
+          indented ? "font-normal text-muted-foreground" : "font-normal text-foreground/90"
         }`}
       >
         {label}
       </span>
       <span
         className={`tabular-nums text-sm ${
-          indented ? "text-muted-foreground" : "font-semibold text-foreground"
+          indented ? "font-normal text-muted-foreground" : "font-medium text-foreground"
         }`}
       >
         {maxPoints != null ? `${points} / ${maxPoints}` : `+${points}`}
@@ -222,7 +222,7 @@ function FieldSelect<T extends string>({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
-        <Label className="text-base font-semibold text-primary leading-relaxed">
+        <Label className="text-sm font-normal text-foreground/90 leading-snug">
           {label}
         </Label>
         {tooltip ? (
@@ -248,7 +248,7 @@ function FieldSelect<T extends string>({
         value={value || "select"}
         onValueChange={(v) => onChange(v === "select" ? "" : (v as T))}
       >
-        <SelectTrigger className="h-11 text-base">
+        <SelectTrigger className="h-10 text-sm">
           <SelectValue placeholder="Select..." />
         </SelectTrigger>
         <SelectContent>
@@ -260,7 +260,7 @@ function FieldSelect<T extends string>({
           ))}
         </SelectContent>
       </Select>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground leading-relaxed">{hint}</p> : null}
     </div>
   );
 }
@@ -292,10 +292,10 @@ function YesNoRow({
     >
       <div className="space-y-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Label id={id} className="text-sm font-semibold text-foreground">
+          <Label id={id} className="text-sm font-normal text-foreground leading-snug">
             {label}
           </Label>
-          <Badge variant="secondary" className="text-xs font-medium tabular-nums">
+          <Badge variant="secondary" className="text-xs font-normal tabular-nums">
             {pointsBadge}
           </Badge>
           {tooltip ? (
@@ -772,7 +772,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
   const b = result.breakdown;
 
   const renderSectionBadge = (points: number, max: number) => (
-    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-normal tabular-nums text-muted-foreground">
       {hasCalculated ? `${points} / ${max} pts` : `Max ${max} pts`}
     </span>
   );
@@ -781,18 +781,18 @@ export default function BcSkillsImmigrationCalculatorPage() {
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="space-y-4">
         <div className="space-y-2">
-          <p className="max-w-3xl text-muted-foreground text-base leading-relaxed">
+          <p className="max-w-3xl text-sm text-muted-foreground leading-relaxed">
             Estimate your BC PNP Skills Immigration registration score (max{" "}
-            <strong className="text-foreground">200 points</strong>). Scoring factors are
+            <span className="font-medium text-foreground">200 points</span>). Scoring factors are
             separate from stream eligibility.
           </p>
           <CalculatorEstimateDisclaimer />
         </div>
 
-        <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm flex items-start gap-3">
+        <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-xs sm:text-sm flex items-start gap-3">
           <Info className="h-4 w-4 text-accent shrink-0 mt-0.5" aria-hidden />
           <p className="text-foreground/90 leading-relaxed">
-            <strong className="text-foreground">Job offer required:</strong> BC PNP Skills
+            <span className="font-medium text-foreground">Job offer required:</span> BC PNP Skills
             Immigration registration is for candidates with a valid, full-time B.C. job offer
             from an eligible employer (indeterminate, or 1+ year limited-term for Appendix A
             occupations). Health Authority stream applicants — including physicians, nurse
@@ -847,9 +847,9 @@ export default function BcSkillsImmigrationCalculatorPage() {
 
       {/* ─── Human Capital Factors ───────────────────────────────────────────── */}
       <div className="space-y-6">
-        <div className="flex items-center justify-between border-b border-border/60 pb-2">
-          <h2 className="text-lg font-bold text-foreground">Human Capital Factors</h2>
-          <Badge variant="outline" className="tabular-nums">
+        <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+          <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Human Capital Factors</h2>
+          <Badge variant="outline" className="text-xs font-normal tabular-nums">
             {hasCalculated
               ? `${result.humanCapitalTotal} / ${BC_SI_MAX_HUMAN_CAPITAL} pts`
               : `Max ${BC_SI_MAX_HUMAN_CAPITAL} pts`}
@@ -860,8 +860,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Briefcase className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Briefcase className="h-4 w-4 shrink-0 text-accent/90" />
                 Directly Related Work Experience
               </CardTitle>
               {renderSectionBadge(b.workExperienceTotal, BC_SI_SECTION_MAX.workExperience)}
@@ -915,8 +915,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <GraduationCap className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <GraduationCap className="h-4 w-4 shrink-0 text-accent/90" />
                 Highest Level of Education
               </CardTitle>
               {renderSectionBadge(b.educationTotal, BC_SI_SECTION_MAX.education)}
@@ -939,7 +939,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
               <div className="space-y-2">
                 <Label
                   id="bc-education-location"
-                  className="text-base font-semibold text-primary block leading-relaxed"
+                  className="text-sm font-normal text-foreground/90 block leading-snug"
                 >
                   Where did you complete this highest degree/diploma?
                 </Label>
@@ -957,7 +957,9 @@ export default function BcSkillsImmigrationCalculatorPage() {
                         variant={selected ? "accentSoft" : "outline"}
                         aria-pressed={selected}
                         onClick={() => updateInput({ educationLocation: opt.value })}
-                        className="h-11 text-sm font-medium whitespace-normal"
+                        className={`h-10 text-sm whitespace-normal leading-tight ${
+                          selected ? "font-medium" : "font-normal"
+                        }`}
                       >
                         {opt.label}
                       </Button>
@@ -1038,8 +1040,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <Languages className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <Languages className="h-4 w-4 shrink-0 text-accent/90" />
                 Language Proficiency in English or French
               </CardTitle>
               {renderSectionBadge(b.languageTotal, BC_SI_SECTION_MAX.language)}
@@ -1069,9 +1071,9 @@ export default function BcSkillsImmigrationCalculatorPage() {
 
       {/* ─── Economic Factors ────────────────────────────────────────────────── */}
       <div className="space-y-6">
-        <div className="flex items-center justify-between border-b border-border/60 pb-2">
-          <h2 className="text-lg font-bold text-foreground">Economic Factors</h2>
-          <Badge variant="outline" className="tabular-nums">
+        <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+          <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Economic Factors</h2>
+          <Badge variant="outline" className="text-xs font-normal tabular-nums">
             {hasCalculated
               ? `${result.economicTotal} / ${BC_SI_MAX_ECONOMIC} pts`
               : `Max ${BC_SI_MAX_ECONOMIC} pts`}
@@ -1082,8 +1084,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <DollarSign className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <DollarSign className="h-4 w-4 shrink-0 text-accent/90" />
                 Hourly Wage of the B.C. Job Offer
               </CardTitle>
               {renderSectionBadge(b.hourlyWageTotal, BC_SI_SECTION_MAX.hourlyWage)}
@@ -1094,7 +1096,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
               <div className="flex items-center gap-1.5">
                 <Label
                   id="bc-wage-mode"
-                  className="text-base font-semibold text-primary leading-relaxed"
+                  className="text-sm font-normal text-foreground/90 leading-snug"
                 >
                   How is your job offer pay listed?
                 </Label>
@@ -1129,7 +1131,9 @@ export default function BcSkillsImmigrationCalculatorPage() {
                       variant={selected ? "accentSoft" : "outline"}
                       aria-pressed={selected}
                       onClick={() => updateInput({ wageMode: opt.value })}
-                      className="h-11 text-sm font-medium whitespace-normal"
+                      className={`h-10 text-sm whitespace-normal leading-tight ${
+                          selected ? "font-medium" : "font-normal"
+                        }`}
                     >
                       {opt.label}
                     </Button>
@@ -1140,7 +1144,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
 
             {input.wageMode === "hourly" ? (
               <div className="space-y-2">
-                <Label htmlFor="bc-hourly-wage" className="text-sm font-medium">
+                <Label htmlFor="bc-hourly-wage" className="text-xs font-medium text-muted-foreground">
                   Offered hourly wage (CAD)
                 </Label>
                 <Input
@@ -1150,7 +1154,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                   step="0.01"
                   inputMode="decimal"
                   placeholder="e.g. 42.50"
-                  className="h-11 text-base"
+                  className="h-10 text-sm"
                   value={input.hourlyWage === "" ? "" : String(input.hourlyWage)}
                   onChange={(e) =>
                     updateInput({ hourlyWage: parseNumberOrEmpty(e.target.value) })
@@ -1175,7 +1179,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="bc-annual-wage" className="text-sm font-medium">
+                    <Label htmlFor="bc-annual-wage" className="text-xs font-medium text-muted-foreground">
                       Annual gross salary (CAD)
                     </Label>
                     <Input
@@ -1185,7 +1189,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                       step="100"
                       inputMode="decimal"
                       placeholder="e.g. 85000"
-                      className="h-11 text-base"
+                      className="h-10 text-sm"
                       value={input.annualWage === "" ? "" : String(input.annualWage)}
                       onChange={(e) =>
                         updateInput({ annualWage: parseNumberOrEmpty(e.target.value) })
@@ -1193,7 +1197,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="bc-hours-week" className="text-sm font-medium">
+                    <Label htmlFor="bc-hours-week" className="text-xs font-medium text-muted-foreground">
                       Regular hours per week (30–40)
                     </Label>
                     <Input
@@ -1203,7 +1207,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                       max={40}
                       step="0.5"
                       disabled={input.isElementaryOrSecondaryTeacher}
-                      className="h-11 text-base"
+                      className="h-10 text-sm"
                       value={
                         input.isElementaryOrSecondaryTeacher
                           ? "30"
@@ -1232,7 +1236,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                     ? "Calculated hourly wage:"
                     : "Entered hourly wage:"}
                 </span>
-                <span className="font-semibold tabular-nums text-foreground">
+                <span className="font-medium tabular-nums text-foreground">
                   ${liveHourlyWage.toFixed(2)} CAD/hr
                 </span>
               </div>
@@ -1244,8 +1248,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
         <Card className="shadow-sm rounded-2xl border-border/60">
           <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="flex items-center gap-2 text-lg font-semibold text-primary">
-                <MapPin className="h-5 w-5 text-accent" />
+              <CardTitle className="flex items-center gap-2 text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
+                <MapPin className="h-4 w-4 shrink-0 text-accent/90" />
                 Area of Employment Within B.C.
               </CardTitle>
               {renderSectionBadge(b.areaTotal, BC_SI_SECTION_MAX.areaOfEmployment)}
@@ -1256,7 +1260,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
               <div className="flex items-center gap-1.5">
                 <Label
                   id="bc-area-of-employment"
-                  className="text-base font-semibold text-primary leading-relaxed"
+                  className="text-sm font-normal text-foreground/90 leading-snug"
                 >
                   Where in B.C. will you work?
                 </Label>
@@ -1297,12 +1301,12 @@ export default function BcSkillsImmigrationCalculatorPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="text-sm font-medium text-foreground">
                           {opt.title}
                         </span>
                         <Badge
                           variant={selected ? "secondary" : "outline"}
-                          className="text-xs font-medium tabular-nums shrink-0"
+                          className="text-xs font-normal tabular-nums shrink-0"
                         >
                           {opt.points}
                         </Badge>
@@ -1331,8 +1335,8 @@ export default function BcSkillsImmigrationCalculatorPage() {
                 description="1+ yr full-time work outside MVRD (last 5 yrs) OR graduated from a public B.C. school outside MVRD (last 3 yrs). Max +10 pts."
               />
             ) : input.areaOfEmployment === "area_1" ? (
-              <p className="text-sm text-muted-foreground rounded-lg border border-border/70 bg-muted/30 px-4 py-3">
-                Jobs in <strong className="text-foreground">Metro Vancouver (Area 1)</strong>{" "}
+              <p className="text-xs sm:text-sm text-muted-foreground rounded-lg border border-border/70 bg-muted/30 px-4 py-3">
+                Jobs in <span className="font-medium text-foreground">Metro Vancouver (Area 1)</span>{" "}
                 don&apos;t qualify for the +10 regional work/study bonus.
               </p>
             ) : null}
@@ -1366,17 +1370,17 @@ export default function BcSkillsImmigrationCalculatorPage() {
       {hasCalculated && (
         <Card className="border-primary/50 rounded-2xl shadow-sm">
           <CardHeader className="px-6 pt-6 sm:px-8 sm:pt-8">
-            <CardTitle className="text-lg font-semibold text-primary">
+            <CardTitle className="text-[15px] sm:text-base font-medium tracking-[-0.01em] text-foreground leading-snug">
               Your estimated BC Skills Immigration score
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-[13px] leading-relaxed">
               Registration score breakdown (max 200 points)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 px-6 pb-6 sm:px-8 sm:pb-8">
             <div className="text-center space-y-3">
               <div>
-                <p className="text-5xl font-bold text-primary tabular-nums">
+                <p className="text-4xl sm:text-5xl font-semibold tracking-tight text-foreground tabular-nums">
                   {result.totalScore}
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -1512,11 +1516,11 @@ export default function BcSkillsImmigrationCalculatorPage() {
                 className="flex w-full items-center justify-between gap-3 text-left"
               >
                 <div className="space-y-1">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-primary">
-                    <FileText className="h-4 w-4 text-accent" />
+                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <FileText className="h-4 w-4 shrink-0 text-accent/90" />
                     Appendix A: Limited-Term Job Offers (38 Eligible NOCs)
                   </CardTitle>
-                  <CardDescription>
+                  <CardDescription className="text-xs sm:text-[13px] leading-relaxed">
                     Occupations eligible for a 1+ year limited-term job offer.
                   </CardDescription>
                 </div>
@@ -1531,7 +1535,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
           <CollapsibleContent>
             <CardContent className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8 pt-0">
               <div className="rounded-lg border border-border/70 bg-muted/30 p-4 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   All criteria required
                 </p>
                 <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
@@ -1560,7 +1564,7 @@ export default function BcSkillsImmigrationCalculatorPage() {
                   {filteredAppendixGroups.map((group) => (
                     <div key={group.id} className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-foreground">
+                        <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                           {group.title}
                         </h3>
                         <Badge variant="outline" className="text-xs tabular-nums">
