@@ -10,6 +10,7 @@ import { app, db } from "@/lib/firebase";
 import {
   clearPendingEmailLinkAuth,
   completeEmailLinkSignIn,
+  handleSignOut,
   isEmailSignInLink,
   readPendingEmailLinkAuth,
   waitForFirebaseUser,
@@ -93,7 +94,24 @@ export function EmailLinkClient() {
     }
 
     clearPendingEmailLinkAuth();
-    await setSessionCookie(await result.user.getIdToken());
+    try {
+      const sessionResult = await setSessionCookie(await result.user.getIdToken());
+      if (!sessionResult.ok) {
+        await handleSignOut();
+        setStatus("error");
+        setMessage(sessionResult.error);
+        return;
+      }
+    } catch (err) {
+      await handleSignOut();
+      setStatus("error");
+      setMessage(
+        err instanceof Error
+          ? err.message
+          : "Could not start your session on the server. Please try again."
+      );
+      return;
+    }
     await waitForFirebaseUser();
 
     if (redirectTo === "checkout") {

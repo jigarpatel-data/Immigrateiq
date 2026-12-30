@@ -1,4 +1,5 @@
 import {
+  applicationDefault,
   cert,
   getApps,
   initializeApp,
@@ -10,12 +11,10 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 
 let adminApp: App | null = null;
 
-function parseServiceAccount(): ServiceAccount {
+function parseServiceAccount(): ServiceAccount | null {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY?.trim();
   if (!raw) {
-    throw new Error(
-      "FIREBASE_SERVICE_ACCOUNT_KEY is required for server auth (session cookies, webhooks)."
-    );
+    return null;
   }
   try {
     return JSON.parse(raw) as ServiceAccount;
@@ -32,9 +31,22 @@ export function getFirebaseAdminApp(): App {
     adminApp = existing[0]!;
     return adminApp;
   }
-  adminApp = initializeApp({
-    credential: cert(parseServiceAccount()),
-  });
+  const serviceAccount = parseServiceAccount();
+  if (serviceAccount) {
+    adminApp = initializeApp({
+      credential: cert(serviceAccount),
+      projectId:
+        serviceAccount.projectId ??
+        (serviceAccount as { project_id?: string }).project_id ??
+        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    });
+  } else {
+    adminApp = initializeApp({
+      credential: applicationDefault(),
+      projectId:
+        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT,
+    });
+  }
   return adminApp;
 }
 

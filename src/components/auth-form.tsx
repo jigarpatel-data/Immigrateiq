@@ -32,6 +32,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   handleSignIn,
   handleSignUp,
+  handleSignOut,
   handleGoogleSignIn,
   handlePasswordReset,
   sendEmailSignInLink,
@@ -170,6 +171,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
 
   const onLoginSubmit = async (values: z.infer<typeof loginSchema>) => {
     setLoading(true);
+    let signedIn = false;
     try {
       const { error, user } = await handleSignIn(values.email, values.password);
       if (error) {
@@ -181,10 +183,29 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         return;
       }
       if (user) {
-        await setSessionCookie(await user.getIdToken());
+        signedIn = true;
+        const sessionResult = await setSessionCookie(await user.getIdToken());
+        if (!sessionResult.ok) {
+          await handleSignOut();
+          toast({
+            title: "Login Failed",
+            description: sessionResult.error,
+            variant: "destructive",
+          });
+          return;
+        }
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
+    } catch (err) {
+      if (signedIn) {
+        await handleSignOut();
+      }
+      toast({
+        title: "Login Failed",
+        description: err instanceof Error ? err.message : "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -192,6 +213,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
 
   const onSignUpSubmit = async (values: z.infer<typeof signUpSchema>) => {
     setLoading(true);
+    let signedIn = false;
     try {
       const { error, user } = await handleSignUp(values.email, values.password, values.name);
       if (error) {
@@ -203,10 +225,29 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         return;
       }
       if (user) {
-        await setSessionCookie(await user.getIdToken());
+        signedIn = true;
+        const sessionResult = await setSessionCookie(await user.getIdToken());
+        if (!sessionResult.ok) {
+          await handleSignOut();
+          toast({
+            title: "Sign Up Failed",
+            description: sessionResult.error,
+            variant: "destructive",
+          });
+          return;
+        }
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
+    } catch (err) {
+      if (signedIn) {
+        await handleSignOut();
+      }
+      toast({
+        title: "Sign Up Failed",
+        description: err instanceof Error ? err.message : "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -310,6 +351,7 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
 
   const onGoogleSignIn = async () => {
     setLoading(true);
+    let signedIn = false;
     try {
       const { error, user } = await handleGoogleSignIn();
       if (error) {
@@ -321,10 +363,29 @@ export function AuthForm({ mode = "signin" }: AuthFormProps) {
         return;
       }
       if (user) {
-        await setSessionCookie(await user.getIdToken());
+        signedIn = true;
+        const sessionResult = await setSessionCookie(await user.getIdToken());
+        if (!sessionResult.ok) {
+          await handleSignOut();
+          toast({
+            title: "Google Sign-In Failed",
+            description: sessionResult.error,
+            variant: "destructive",
+          });
+          return;
+        }
         await waitForFirebaseUser();
         await navigateAfterAuth();
       }
+    } catch (err) {
+      if (signedIn) {
+        await handleSignOut();
+      }
+      toast({
+        title: "Google Sign-In Failed",
+        description: err instanceof Error ? err.message : "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }

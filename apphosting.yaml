@@ -68,6 +68,9 @@ env:
   - variable: SUPABASE_DRAWS_TABLE
     secret: SUPABASE_DRAWS_TABLE
     availability: [RUNTIME]
+  - variable: FIREBASE_SERVICE_ACCOUNT_KEY
+    secret: FIREBASE_SERVICE_ACCOUNT_KEY
+    availability: [RUNTIME]
 
 # Optional — add only after creating the secret + grantaccess:
 # - NEXT_PUBLIC_STRIPE_PRICE_ID_BASIC

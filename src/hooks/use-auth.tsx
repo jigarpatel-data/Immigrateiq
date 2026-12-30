@@ -174,7 +174,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       router.replace("/signin/auth");
     }
     
-    if (user && isAuthPath(pathname) && !isEmailLinkAuthPath(pathname)) {
+    if (user && hasAuthSessionHint() && isAuthPath(pathname) && !isEmailLinkAuthPath(pathname)) {
       const params = new URLSearchParams(window.location.search);
       const redirectTo = params.get("redirect_to");
 
