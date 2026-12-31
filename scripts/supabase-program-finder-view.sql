@@ -2,7 +2,8 @@
 -- Run in Supabase SQL Editor. Default view name matches SUPABASE_PROGRAM_FINDER_VIEW
 -- or falls back to program_eligibility_v in the app.
 
-CREATE OR REPLACE VIEW public.program_eligibility_v AS
+CREATE OR REPLACE VIEW public.program_eligibility_v
+WITH (security_invoker = true) AS
 SELECT DISTINCT
   s.stream_id,
   s.program_id,
@@ -24,8 +25,9 @@ FROM public.category_occupations co
 INNER JOIN public.stream s ON s.stream_id = co.category_id
 INNER JOIN public."Programs" p ON s.program_id = p.program_id;
 
--- Prefer authenticated + service_role; avoid broad anon SELECT in production.
--- GRANT SELECT ON public.program_eligibility_v TO authenticated, service_role;
+-- Server-only access via service_role; deny anon/authenticated/PUBLIC.
+REVOKE ALL ON public.program_eligibility_v FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.program_eligibility_v TO service_role;
 
 COMMENT ON VIEW public.program_eligibility_v IS
   'Next Stop program-finder: one row per eligible occupation with stream and program metadata.';

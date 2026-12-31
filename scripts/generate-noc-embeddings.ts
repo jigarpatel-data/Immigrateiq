@@ -25,15 +25,13 @@ function normalizeSupabaseUrl(raw?: string): string | null {
 // ─── Init clients ─────────────────────────────────────────────────────────────
 
 const supabaseUrl = normalizeSupabaseUrl(
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL
+  process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
 );
-const supabaseKey =
-  process.env.SUPABASE_ANON_KEY?.trim() ??
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
 if (!supabaseUrl || !supabaseKey) {
   console.error(
-    "Missing env: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_ANON_KEY"
+    "Missing env: set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY"
   );
   process.exit(1);
 }
@@ -44,7 +42,9 @@ if (!process.env.OPENAI_API_KEY) {
 }
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const supabase = createClient(supabaseUrl, supabaseKey);
+const supabase = createClient(supabaseUrl, supabaseKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 // ─── Row type ─────────────────────────────────────────────────────────────────
 

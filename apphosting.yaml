@@ -30,10 +30,7 @@ env:
     secret: NEXT_PUBLIC_FIREBASE_APP_ID
     availability: [BUILD, RUNTIME]
 
-  # Supabase / Stripe (required at BUILD)
-  - variable: NEXT_PUBLIC_SUPABASE_URL
-    secret: NEXT_PUBLIC_SUPABASE_URL
-    availability: [BUILD, RUNTIME]
+  # Stripe (required at BUILD)
   - variable: NEXT_PUBLIC_STRIPE_PRICE_ID
     secret: NEXT_PUBLIC_STRIPE_PRICE_ID
     availability: [BUILD, RUNTIME]
@@ -59,11 +56,11 @@ env:
   - variable: ANTHROPIC_API_KEY
     secret: ANTHROPIC_API_KEY
     availability: [RUNTIME]
+  - variable: SUPABASE_URL
+    secret: NEXT_PUBLIC_SUPABASE_URL
+    availability: [RUNTIME]
   - variable: SUPABASE_SERVICE_ROLE_KEY
     secret: SUPABASE_SERVICE_ROLE_KEY
-    availability: [RUNTIME]
-  - variable: SUPABASE_ANON_KEY
-    secret: SUPABASE_ANON_KEY
     availability: [RUNTIME]
   - variable: SUPABASE_DRAWS_TABLE
     secret: SUPABASE_DRAWS_TABLE

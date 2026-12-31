@@ -28,5 +28,7 @@ AS $$
   ORDER BY 1;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_draw_distinct_program_names() TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_draw_distinct_categories() TO anon, authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.get_draw_distinct_program_names() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.get_draw_distinct_categories() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_draw_distinct_program_names() TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_draw_distinct_categories() TO service_role;

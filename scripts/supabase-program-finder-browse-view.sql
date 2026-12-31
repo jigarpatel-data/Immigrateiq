@@ -2,7 +2,8 @@
 -- Run in Supabase SQL Editor. Override with SUPABASE_PROGRAM_BROWSE_TABLE / SUPABASE_PROGRAM_BROWSE_VIEW.
 -- Default app fallback remains "stream" if this view is not created.
 
-CREATE OR REPLACE VIEW public.program_browse_v AS
+CREATE OR REPLACE VIEW public.program_browse_v
+WITH (security_invoker = true) AS
 SELECT
   s.stream_id,
   s.program_id,
@@ -12,8 +13,9 @@ SELECT
 FROM public.stream s
 LEFT JOIN public."Programs" p ON s.program_id = p.program_id;
 
--- Prefer authenticated + service_role; avoid broad anon SELECT in production.
--- GRANT SELECT ON public.program_browse_v TO authenticated, service_role;
+-- Server-only access via service_role; deny anon/authenticated/PUBLIC.
+REVOKE ALL ON public.program_browse_v FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.program_browse_v TO service_role;
 
 COMMENT ON VIEW public.program_browse_v IS
   'Next Stop program-finder browse tab: one row per stream with program name.';

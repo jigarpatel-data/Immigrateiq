@@ -1,10 +1,10 @@
 import type { NocDbRow } from "@/components/noc/types";
-import { createNocSupabaseClient } from "@/lib/supabase";
+import { getSupabaseServerClient } from "@/lib/supabase/server-client";
 import OpenAI from "openai";
 
 const TABLE = "noc_data";
-
-const supabase = createNocSupabaseClient();
+const NOC_SELECT_COLUMNS =
+  "noc_code, job_title, job_description, example_titles, employment_requirements, class_definition, broad_category, major_group, teer";
 
 function getOpenAiClient(): OpenAI {
   const key = process.env.OPENAI_API_KEY?.trim();
@@ -188,6 +188,7 @@ export async function classifyIntent(context: string): Promise<QueryIntent> {
 export async function searchNocByTitleEmbedding(
   query: string
 ): Promise<{ results: NocDbRowWithSimilarity[]; topSimilarity: number }> {
+  const supabase = getSupabaseServerClient();
   if (!supabase) return { results: [], topSimilarity: 0 };
 
   console.log("[NOC title embed] input:", query);
@@ -239,6 +240,7 @@ export async function searchNocByTitleEmbedding(
 export async function searchNocByDescEmbedding(
   query: string
 ): Promise<NocDbRowWithSimilarity[]> {
+  const supabase = getSupabaseServerClient();
   if (!supabase) return [];
 
   console.log("[NOC desc embed] input:", query.slice(0, 100) + (query.length > 100 ? "..." : ""));
@@ -398,6 +400,7 @@ export function primaryJobTitleFromQuery(searchQuery: string, fallbackMessage: s
 // Direct ILIKE on noc_data.job_title + example_titles (used with title embedding on short queries)
 
 export async function searchNocByKeyword(cleanKeywords: string): Promise<NocDbRow[]> {
+  const supabase = getSupabaseServerClient();
   if (!supabase) return [];
 
   console.log("[NOC keyword] input:", cleanKeywords);
@@ -422,7 +425,7 @@ export async function searchNocByKeyword(cleanKeywords: string): Promise<NocDbRo
   if (keywordList.length > 1) {
     const phrase = keywordList.join(" ");
     const { data } = await supabase
-      .from(TABLE).select("*")
+      .from(TABLE).select(NOC_SELECT_COLUMNS)
       .ilike("job_title", escapeIlikePattern(phrase))
       .limit(5);
     console.log("[NOC keyword] phrase job_title:", phrase, data?.length ?? 0);
@@ -435,7 +438,7 @@ export async function searchNocByKeyword(cleanKeywords: string): Promise<NocDbRo
   if (keywordList.length > 1) {
     const phrase = keywordList.join(" ");
     const { data } = await supabase
-      .from(TABLE).select("*")
+      .from(TABLE).select(NOC_SELECT_COLUMNS)
       .ilike("example_titles", escapeIlikePattern(phrase))
       .limit(5);
     console.log("[NOC keyword] phrase example_titles:", phrase, data?.length ?? 0);
@@ -450,7 +453,7 @@ export async function searchNocByKeyword(cleanKeywords: string): Promise<NocDbRo
       const bigram = `${keywordList[i]} ${keywordList[i + 1]}`;
       const p = escapeIlikePattern(bigram);
       const { data } = await supabase
-        .from(TABLE).select("*")
+        .from(TABLE).select(NOC_SELECT_COLUMNS)
         .or(`job_title.ilike.${p},example_titles.ilike.${p}`)
         .limit(5);
       console.log("[NOC keyword] bigram:", bigram, data?.length ?? 0);
@@ -469,7 +472,7 @@ export async function searchNocByKeyword(cleanKeywords: string): Promise<NocDbRo
     if (!kw) continue;
     const p = escapeIlikePattern(kw);
     const { data } = await supabase
-      .from(TABLE).select("*")
+      .from(TABLE).select(NOC_SELECT_COLUMNS)
       .or(`job_title.ilike.${p},example_titles.ilike.${p}`)
       .limit(5);
     console.log("[NOC keyword] single keyword:", kw, data?.length ?? 0);

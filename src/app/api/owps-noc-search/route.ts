@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authErrorResponse, requireAuth } from "@/lib/auth-server";
 import { searchOwpsNocMatches } from "@/lib/owps-noc-lookup";
 
 export const runtime = "nodejs";
@@ -8,6 +9,14 @@ export const runtime = "nodejs";
  * GET /api/owps-noc-search?q=payroll
  */
 export async function GET(request: Request) {
+  try {
+    await requireAuth();
+  } catch (authErr) {
+    const res = authErrorResponse(authErr);
+    if (res) return res;
+    throw authErr;
+  }
+
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") ?? "").trim();
   if (q.length < 2) {

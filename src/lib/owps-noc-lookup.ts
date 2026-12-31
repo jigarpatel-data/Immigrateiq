@@ -8,7 +8,7 @@
  */
 
 import OpenAI from "openai";
-import { createNocSupabaseClient } from "@/lib/supabase";
+import { getSupabaseServerClient } from "@/lib/supabase/server-client";
 import { searchNocByTitleEmbedding } from "@/lib/noc";
 import type { OwpsNocCategory, OwpsNocTeer } from "@/lib/ontario-workforce-priority";
 import type { HighWageTier } from "@/lib/crs";
@@ -168,7 +168,7 @@ async function fetchJobTitleMatches(
   token: string,
   limit: number
 ): Promise<NocRowWithEmbedding[]> {
-  const supabase = createNocSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (!supabase) return [];
 
   const pattern = escapeIlike(token);
@@ -203,7 +203,7 @@ async function fetchJobTitleMatches(
  * Prefer whole-phrase matches, then per-token matches.
  */
 async function searchJobTitleKeyword(query: string): Promise<NocRowWithEmbedding[]> {
-  const supabase = createNocSupabaseClient();
+  const supabase = getSupabaseServerClient();
   if (!supabase) return [];
 
   const q = query.trim();

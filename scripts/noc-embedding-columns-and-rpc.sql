@@ -37,6 +37,8 @@ returns table (
 language sql
 stable
 parallel safe
+security invoker
+set search_path = public, extensions
 as $$
   select
     n.noc_code,
@@ -80,6 +82,8 @@ returns table (
 language sql
 stable
 parallel safe
+security invoker
+set search_path = public, extensions
 as $$
   select
     n.noc_code,
@@ -102,5 +106,7 @@ as $$
   limit greatest(1, least(match_count, 100));
 $$;
 
-grant execute on function public.match_noc_title(extensions.vector(1536), float, int) to anon, authenticated, service_role;
-grant execute on function public.match_noc_desc(extensions.vector(1536), float, int) to anon, authenticated, service_role;
+revoke execute on function public.match_noc_title(extensions.vector(1536), float, int) from public, anon, authenticated;
+revoke execute on function public.match_noc_desc(extensions.vector(1536), float, int) from public, anon, authenticated;
+grant execute on function public.match_noc_title(extensions.vector(1536), float, int) to service_role;
+grant execute on function public.match_noc_desc(extensions.vector(1536), float, int) to service_role;
