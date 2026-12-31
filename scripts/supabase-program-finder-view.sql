@@ -23,7 +23,8 @@ SELECT DISTINCT
   p.other
 FROM public.category_occupations co
 INNER JOIN public.stream s ON s.stream_id = co.category_id
-INNER JOIN public."Programs" p ON s.program_id = p.program_id;
+INNER JOIN public."Programs" p ON s.program_id = p.program_id
+WHERE co.effective_to IS NULL;
 
 -- Server-only access via service_role; deny anon/authenticated/PUBLIC.
 REVOKE ALL ON public.program_eligibility_v FROM PUBLIC, anon, authenticated;

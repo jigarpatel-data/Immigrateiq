@@ -310,7 +310,7 @@ export async function getSupabaseDraws(
   if (isFirstPageUnfilteredDraws(offset, filters) && isDefaultLimit) {
     return unstable_cache(
       async () => fetchSupabaseDrawsUncached(undefined, undefined, DEFAULT_UNIQUE_DRAWS),
-      ["draw-tracker-first-page-v2", table],
+      ["draw-tracker-first-page-v5", table],
       { revalidate: DRAW_FIRST_PAGE_REVALIDATE_SEC }
     )();
   }
@@ -411,7 +411,7 @@ export async function getSupabaseDistinctProgramNames(): Promise<{ values?: stri
   if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
   return unstable_cache(
     fetchDistinctProgramNamesUncached,
-    ["draw-distinct", table, "program_name"],
+    ["draw-distinct-v2", table, "program_name"],
     { revalidate: DRAW_FILTER_REVALIDATE_SEC }
   )();
 }
@@ -426,7 +426,7 @@ export async function getSupabaseDistinctCategories(): Promise<{ values?: string
   }
   const table = drawsSource();
   if (!table) return { values: [], error: "SUPABASE_DRAWS_TABLE is not set." };
-  return unstable_cache(fetchDistinctCategoriesUncached, ["draw-distinct", table, "category"], {
+  return unstable_cache(fetchDistinctCategoriesUncached, ["draw-distinct-v2", table, "category"], {
     revalidate: DRAW_FILTER_REVALIDATE_SEC,
   })();
 }

@@ -2,7 +2,7 @@ import type { Draw } from "@/lib/draw-types";
 import type { DrawTrackerUiFilters } from "@/lib/draw-tracker-ui-stash";
 import { hasActiveDrawTrackerFilters } from "@/lib/draw-tracker-ui-stash";
 
-export const DRAW_TRACKER_FILTERED_STASH_KEY = "nextstop:draw-tracker:filtered:v2";
+export const DRAW_TRACKER_FILTERED_STASH_KEY = "nextstop:draw-tracker:filtered:v5";
 /** Short TTL — stale preview is refreshed in the background. */
 const FILTERED_STASH_MAX_AGE_MS = 1000 * 60 * 10;
 
@@ -13,7 +13,7 @@ export type DrawTrackerFilteredSnapshot = {
 };
 
 type FilteredStashPayload = DrawTrackerFilteredSnapshot & {
-  v: 2;
+  v: 5;
   savedAt: number;
   filterKey: string;
 };
@@ -48,7 +48,7 @@ function isValidDraw(raw: unknown): raw is Draw {
 function parsePayload(raw: string): FilteredStashPayload | null {
   try {
     const parsed = JSON.parse(raw) as FilteredStashPayload;
-    if (parsed.v !== 2 || typeof parsed.filterKey !== "string") return null;
+    if (parsed.v !== 5 || typeof parsed.filterKey !== "string") return null;
     if (Date.now() - parsed.savedAt > FILTERED_STASH_MAX_AGE_MS) return null;
     if (!Array.isArray(parsed.draws) || !parsed.draws.every(isValidDraw)) return null;
     return parsed;
@@ -105,7 +105,7 @@ export function writeDrawTrackerFilteredStash(
   if (typeof window === "undefined") return;
   try {
     const full: FilteredStashPayload = {
-      v: 2,
+      v: 5,
       savedAt: Date.now(),
       filterKey: key,
       ...trimmed,

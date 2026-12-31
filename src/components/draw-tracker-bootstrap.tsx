@@ -10,11 +10,11 @@ import {
 import { DrawTracker2Client } from "@/components/draw-tracker-2-client";
 import { DrawTrackerSkeleton } from "@/components/draw-tracker-skeleton";
 
-const STASH_KEY = "nextstop:draw-tracker:v2";
+const STASH_KEY = "nextstop:draw-tracker:v5";
 const STASH_MAX_AGE_MS = 1000 * 60 * 60 * 24;
 
 type StashPayload = {
-  v: 2;
+  v: 5;
   savedAt: number;
   initialDraws: Draw[];
   initialOffset?: string;
@@ -36,7 +36,7 @@ function readStash(): StashPayload | null {
     const raw = sessionStorage.getItem(STASH_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StashPayload;
-    if (parsed.v !== 2 || !Array.isArray(parsed.initialDraws)) return null;
+    if (parsed.v !== 5 || !Array.isArray(parsed.initialDraws)) return null;
     if (Date.now() - parsed.savedAt > STASH_MAX_AGE_MS) return null;
     return parsed;
   } catch {
@@ -47,7 +47,7 @@ function readStash(): StashPayload | null {
 function writeStash(bundle: TrackerBundle) {
   try {
     const full: StashPayload = {
-      v: 2,
+      v: 5,
       savedAt: Date.now(),
       ...bundle,
     };
