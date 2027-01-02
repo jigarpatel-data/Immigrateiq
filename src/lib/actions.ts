@@ -1,16 +1,34 @@
 "use server";
 
-import {
-  immigrationChatbot,
-  type ImmigrationChatbotInput,
-} from "@/ai/flows/immigration-chatbot";
+import type { ImmigrationChatbotInput } from "@/ai/flows/immigration-chatbot";
 import { AuthError, requirePremium } from "@/lib/auth-server";
+import {
+  runExpressEntryAssistant,
+  type ChatbotMessage,
+} from "@/lib/express-entry-assistant";
+import { loadUserExpressEntryContext } from "@/lib/express-entry-user-context";
 
 export async function handleChat(input: ImmigrationChatbotInput) {
   try {
-    await requirePremium();
-    const result = await immigrationChatbot(input);
-    return { success: true, ...result };
+    const user = await requirePremium();
+    const userContext = await loadUserExpressEntryContext(user.uid);
+    const messages: ChatbotMessage[] = [
+      ...(input.chatHistory ?? []).map((m) => ({
+        role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+        content: m.content,
+      })),
+      { role: "user" as const, content: input.message },
+    ].slice(-20);
+
+    const result = await runExpressEntryAssistant({
+      messages,
+      userContext,
+    });
+    return {
+      success: true,
+      response: result.response,
+      sources: result.sources,
+    };
   } catch (error) {
     if (error instanceof AuthError) {
       return {

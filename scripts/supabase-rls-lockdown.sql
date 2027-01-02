@@ -26,7 +26,10 @@ DECLARE
     'public.draw_table',
     'public.stream',
     'public."Programs"',
-    'public.category_occupations'
+    'public.category_occupations',
+    'public.program_pathway_rules',
+    'public.stream_requirements',
+    'public.immigration_knowledge_docs'
   ];
 BEGIN
   FOREACH tbl IN ARRAY target_tables LOOP
@@ -79,7 +82,9 @@ DECLARE
     'public.match_noc_title(extensions.vector, double precision, integer)',
     'public.match_noc_desc(extensions.vector, double precision, integer)',
     'public.get_draw_distinct_program_names()',
-    'public.get_draw_distinct_categories()'
+    'public.get_draw_distinct_categories()',
+    'public.get_draw_program_categories()',
+    'public.match_immigration_knowledge(public.vector, text, text, text, double precision, integer)'
   ];
 BEGIN
   FOREACH fn IN ARRAY target_funcs LOOP

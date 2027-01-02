@@ -88,7 +88,21 @@ type DrawTracker2ClientProps = {
   programNameOptions: string[];
   /** Distinct `category` from view (server). */
   categoryOptions: string[];
+  /** Distinct `category` values keyed by `program_name` for cross-filtering. */
+  categoriesByProgram?: Record<string, string[]>;
 };
+
+function getCategoriesForProgram(
+  programName: string,
+  allCategories: string[],
+  categoriesByProgram: Record<string, string[]>
+): string[] {
+  if (programName === "All") return allCategories;
+  if (Object.prototype.hasOwnProperty.call(categoriesByProgram, programName)) {
+    return categoriesByProgram[programName];
+  }
+  return Object.keys(categoriesByProgram).length === 0 ? allCategories : [];
+}
 
 function uiFiltersFromApplied(
   programName: string,
@@ -310,6 +324,7 @@ export function DrawTracker2Client({
   initialError,
   programNameOptions,
   categoryOptions,
+  categoriesByProgram = {},
 }: DrawTracker2ClientProps) {
   const isMobile = useIsMobile();
   const { primaryOccupation } = usePrimaryOccupation();
@@ -349,13 +364,23 @@ export function DrawTracker2Client({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const resultsTopRef = useRef<HTMLDivElement>(null);
 
-  const programSelectOptions = ["All", ...programNameOptions];
-  const categorySelectOptions = ["All", ...categoryOptions];
-
   const [draftNocOccupation, setDraftNocOccupation] = useState(initialUrlNoc);
   const [appliedProgramName, setAppliedProgramName] = useState("All");
   const [appliedCategory, setAppliedCategory] = useState("All");
   const [appliedNocOccupation, setAppliedNocOccupation] = useState(initialUrlNoc);
+
+  const programSelectOptions = useMemo(
+    () => ["All", ...programNameOptions],
+    [programNameOptions]
+  );
+  const availableCategories = useMemo(
+    () => getCategoriesForProgram(appliedProgramName, categoryOptions, categoriesByProgram),
+    [appliedProgramName, categoryOptions, categoriesByProgram]
+  );
+  const categorySelectOptions = useMemo(
+    () => ["All", ...availableCategories],
+    [availableCategories]
+  );
 
   const [selectedDraw, setSelectedDraw] = useState<GroupedDraw | null>(null);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
@@ -604,11 +629,24 @@ export function DrawTracker2Client({
   );
 
   const handleProgramChange = (nextProgram: string) => {
+    const allowedCategories = getCategoriesForProgram(
+      nextProgram,
+      categoryOptions,
+      categoriesByProgram
+    );
+    const nextCategory =
+      appliedCategory !== "All" && !allowedCategories.includes(appliedCategory)
+        ? "All"
+        : appliedCategory;
+
     setAppliedProgramName(nextProgram);
+    if (nextCategory !== appliedCategory) {
+      setAppliedCategory(nextCategory);
+    }
     setCurrentPage(1);
     persistUi({
       appliedProgramName: nextProgram,
-      appliedCategory,
+      appliedCategory: nextCategory,
       appliedNocOccupation,
       viewMode,
     });
@@ -616,7 +654,7 @@ export function DrawTracker2Client({
       isNewQuery: true,
       filters: {
         programName: nextProgram,
-        category: appliedCategory,
+        category: nextCategory,
         nocOccupation: appliedNocOccupation,
       },
     });

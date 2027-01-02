@@ -4,23 +4,23 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import type { Draw } from "@/lib/draw-types";
 import {
   getSupabaseDraws,
-  getSupabaseDistinctCategories,
-  getSupabaseDistinctProgramNames,
+  getSupabaseDrawFilterOptions,
 } from "@/lib/supabase-draws";
 import { DrawTracker2Client } from "@/components/draw-tracker-2-client";
 import { DrawTrackerSkeleton } from "@/components/draw-tracker-skeleton";
 
-const STASH_KEY = "nextstop:draw-tracker:v5";
+const STASH_KEY = "nextstop:draw-tracker:v6";
 const STASH_MAX_AGE_MS = 1000 * 60 * 60 * 24;
 
 type StashPayload = {
-  v: 5;
+  v: 6;
   savedAt: number;
   initialDraws: Draw[];
   initialOffset?: string;
   initialError?: string;
   programNameOptions: string[];
   categoryOptions: string[];
+  categoriesByProgram: Record<string, string[]>;
 };
 
 type TrackerBundle = {
@@ -29,6 +29,7 @@ type TrackerBundle = {
   initialError?: string;
   programNameOptions: string[];
   categoryOptions: string[];
+  categoriesByProgram: Record<string, string[]>;
 };
 
 function readStash(): StashPayload | null {
@@ -36,7 +37,17 @@ function readStash(): StashPayload | null {
     const raw = sessionStorage.getItem(STASH_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StashPayload;
-    if (parsed.v !== 5 || !Array.isArray(parsed.initialDraws)) return null;
+    if (
+      parsed.v !== 6 ||
+      !Array.isArray(parsed.initialDraws) ||
+      !Array.isArray(parsed.programNameOptions) ||
+      !Array.isArray(parsed.categoryOptions) ||
+      parsed.categoriesByProgram === null ||
+      typeof parsed.categoriesByProgram !== "object" ||
+      Array.isArray(parsed.categoriesByProgram)
+    ) {
+      return null;
+    }
     if (Date.now() - parsed.savedAt > STASH_MAX_AGE_MS) return null;
     return parsed;
   } catch {
@@ -47,7 +58,7 @@ function readStash(): StashPayload | null {
 function writeStash(bundle: TrackerBundle) {
   try {
     const full: StashPayload = {
-      v: 5,
+      v: 6,
       savedAt: Date.now(),
       ...bundle,
     };
@@ -73,15 +84,15 @@ export function DrawTrackerBootstrap() {
         initialError: s.initialError,
         programNameOptions: s.programNameOptions,
         categoryOptions: s.categoryOptions,
+        categoriesByProgram: s.categoriesByProgram,
       });
     }
   }, []);
 
   const loadFresh = useCallback(async () => {
-    const [initialDrawsResult, programNamesResult, categoriesResult] = await Promise.all([
+    const [initialDrawsResult, filterOptionsResult] = await Promise.all([
       getSupabaseDraws(),
-      getSupabaseDistinctProgramNames(),
-      getSupabaseDistinctCategories(),
+      getSupabaseDrawFilterOptions(),
     ]);
 
     const initialDraws = initialDrawsResult.draws?.map((d) => ({ ...d.fields, id: d.id })) ?? [];
@@ -89,8 +100,9 @@ export function DrawTrackerBootstrap() {
       initialDraws,
       initialOffset: initialDrawsResult.offset,
       initialError: initialDrawsResult.error,
-      programNameOptions: programNamesResult.values ?? [],
-      categoryOptions: categoriesResult.values ?? [],
+      programNameOptions: filterOptionsResult.programNames ?? [],
+      categoryOptions: filterOptionsResult.categories ?? [],
+      categoriesByProgram: filterOptionsResult.categoriesByProgram ?? {},
     };
     setBundle(next);
     writeStash(next);
@@ -111,6 +123,7 @@ export function DrawTrackerBootstrap() {
       initialError={bundle.initialError}
       programNameOptions={bundle.programNameOptions}
       categoryOptions={bundle.categoryOptions}
+      categoriesByProgram={bundle.categoriesByProgram}
     />
   );
 }

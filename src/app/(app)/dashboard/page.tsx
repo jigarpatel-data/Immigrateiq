@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TrendingUp, Target, Users, CheckCircle, Calculator, Maximize2, Minimize2, Briefcase } from "lucide-react";
+import { TrendingUp, Target, Users, Calculator, Maximize2, Minimize2, Briefcase } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { usePrimaryOccupation } from "@/hooks/use-primary-occupation";
@@ -58,7 +58,7 @@ import {
 } from "@/lib/alberta-eoi-storage";
 import { getSkSubcategoryShortLabel } from "@/lib/saskatchewan-sinp";
 import { subscribeDashboardPreferences, type DashboardCardPreferences } from "@/lib/dashboard-preferences";
-import { getSupabaseDraws } from "@/lib/supabase-draws";
+import { getSupabaseRecentDrawsSummary } from "@/lib/supabase-draws";
 import { TRACKED_PROGRAMS } from "@/lib/program-tracker-data";
 import { cn } from "@/lib/utils";
 import {
@@ -125,6 +125,8 @@ export default function DashboardPage() {
   const [latestDrawRefreshing, setLatestDrawRefreshing] = useState(false);
   const [recentDraws, setRecentDraws] = useState<RecentDrawRow[]>([]);
   const [recentDrawsLoading, setRecentDrawsLoading] = useState(true);
+  const [drawsError, setDrawsError] = useState<string | null>(null);
+  const [drawsRetryTick, setDrawsRetryTick] = useState(0);
 
   /** Restore cached dashboard snapshot before paint (per user). */
   useLayoutEffect(() => {
@@ -250,46 +252,36 @@ export default function DashboardPage() {
       setLatestDrawRefreshing(true);
     }
     setRecentDrawsLoading(true);
+    setDrawsError(null);
 
     let active = true;
     void (async () => {
       try {
-        const result = await getSupabaseDraws(undefined, { province: "Express Entry" });
-        if (!active) return;
-        const draws = result.draws ?? [];
-        const seenDrawKeys = new Set<string>();
-        const uniqueDraws: typeof draws = [];
-        for (const d of draws) {
-          const date = d.fields["Draw Date"] ?? "—";
-          const category = d.fields["Category"] || d.fields["Province"] || "Express Entry";
-          const score = d.fields["Score"] ?? "—";
-          const invitations = d.fields["Total Draw Invitations"] ?? "—";
-          const key = d.id?.trim() || `${date}|${category}|${score}|${invitations}`;
-          if (seenDrawKeys.has(key)) continue;
-          seenDrawKeys.add(key);
-          uniqueDraws.push(d);
-        }
-        const mapped: RecentDrawRow[] = uniqueDraws.slice(0, 8).map((d) => {
-          const date = d.fields["Draw Date"] ?? "—";
-          const program = d.fields["Category"] || d.fields["Province"] || "Express Entry";
-          const invitations = d.fields["Total Draw Invitations"] ?? "—";
-          const score = d.fields["Score"] ?? "—";
-          return {
-            id: d.id?.trim() || `${date}|${program}|${score}|${invitations}`,
-            date,
-            program,
-            invitations,
-            score,
-          };
+        const result = await getSupabaseRecentDrawsSummary({
+          province: "Express Entry",
+          limit: 8,
         });
+        if (!active) return;
+        if (result.error) {
+          console.warn("[dashboard] failed to fetch draws:", result.error);
+          setDrawsError(result.error);
+          return;
+        }
+        const mapped: RecentDrawRow[] = (result.draws ?? []).map((d) => ({
+          id: d.id,
+          date: d.date,
+          program: d.program,
+          invitations: d.invitations,
+          score: d.score,
+        }));
         setRecentDraws(mapped);
 
-        const first = uniqueDraws[0];
+        const first = result.draws?.[0];
         if (first) {
           const draw: DashboardLatestDraw = {
-            score: first.fields["Score"] ?? "—",
-            program: "Express Entry",
-            date: first.fields["Draw Date"] ?? "",
+            score: first.score,
+            program: first.province || "Express Entry",
+            date: first.date === "—" ? "" : first.date,
           };
           setLatestDraw(draw);
           writeDashboardStash(userId, { latestDraw: draw });
@@ -299,6 +291,9 @@ export default function DashboardPage() {
         }
       } catch (e) {
         console.warn("[dashboard] failed to fetch draws:", e);
+        if (active) {
+          setDrawsError(e instanceof Error ? e.message : "Failed to load recent draws.");
+        }
       } finally {
         if (active) {
           setLatestDrawLoading(false);
@@ -310,15 +305,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [userId]);
-
-  const eligibilityStatus = (() => {
-    if (!firestoreReady || latestDrawLoading) return null;
-    if (!crsScore || !latestDraw || !latestDraw.score || latestDraw.score === "—") return null;
-    const drawScore = Number(latestDraw.score.replace(/,/g, ""));
-    if (isNaN(drawScore)) return null;
-    return crsScore.result.total_crs >= drawScore ? "Likely Eligible" : "Below Cutoff";
-  })();
+  }, [userId, drawsRetryTick]);
 
   return (
     <div className="space-y-6">
@@ -468,7 +455,7 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {dashboardPrefs.showCurrentCrs && (
         <Card className="editorial-card-lift">
           <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
@@ -526,42 +513,6 @@ export default function DashboardPage() {
         <Card className="editorial-card-lift">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="editorial-kpi-label">
-              Eligibility Status
-            </CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {!firestoreReady || latestDrawLoading ? (
-              <>
-                <Skeleton className="h-8 w-32 mb-2" />
-                <Skeleton className="h-3 w-40" />
-              </>
-            ) : eligibilityStatus ? (
-              <>
-                <div className="text-xl md:text-2xl font-semibold tabular-nums tracking-tight text-title editorial-kpi">{eligibilityStatus}</div>
-                <p className="text-xs text-muted-foreground">
-                  {eligibilityStatus === "Likely Eligible"
-                    ? "Your CRS meets the latest draw cutoff"
-                    : "Your CRS is below the latest draw cutoff"}
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="text-xl md:text-2xl font-semibold text-muted-foreground">—</div>
-                <p className="text-xs text-muted-foreground">Calculate your CRS score to see eligibility</p>
-                <Link href="/crs-calculator?from=dashboard">
-                  <Button variant="link" className="h-auto w-full justify-start p-0 text-xs mt-1">
-                    <Calculator className="h-3 w-3 mr-1 inline" />
-                    Calculate CRS Score
-                  </Button>
-                </Link>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="editorial-card-lift">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="editorial-kpi-label">
               Latest Draw Score
             </CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -582,6 +533,19 @@ export default function DashboardPage() {
                 {latestDrawRefreshing && (
                   <p className="text-xs text-muted-foreground">Updating…</p>
                 )}
+              </>
+            ) : drawsError ? (
+              <>
+                <div className="text-xl md:text-2xl font-semibold text-muted-foreground">—</div>
+                <p className="text-xs text-muted-foreground">Could not load latest draw</p>
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto w-full justify-start p-0 text-xs mt-1"
+                  onClick={() => setDrawsRetryTick((t) => t + 1)}
+                >
+                  Retry
+                </Button>
               </>
             ) : (
               <>
@@ -1021,6 +985,21 @@ export default function DashboardPage() {
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
+            </div>
+          ) : drawsError && recentDraws.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+              <span>Could not load recent draws.</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDrawsRetryTick((t) => t + 1)}
+              >
+                Retry
+              </Button>
+              <Link href="/draw-tracker" className="underline underline-offset-2">
+                Open Draw Tracker
+              </Link>
             </div>
           ) : recentDraws.length === 0 ? (
             <p className="text-sm text-muted-foreground">

@@ -150,6 +150,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
     };
 
     const currentPage = navItems.find(item => isRouteActive(pathname, item.href));
+    const isChatbotRoute = pathname === "/chatbot" || pathname.startsWith("/chatbot/");
     const isCalculatorRoute =
       pathname.startsWith("/crs-calculator") ||
       pathname.startsWith("/crs-ai-calculator") ||
@@ -253,10 +254,15 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
               )}
             </SidebarFooter>
         </Sidebar>
-        <SidebarInset className="flex flex-col min-h-screen">
+        <SidebarInset
+          className={cn(
+            "flex flex-col",
+            isChatbotRoute ? "h-dvh overflow-hidden" : "min-h-screen"
+          )}
+        >
           {/* Frosted-glass sticky header */}
           <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 header-glass px-4 sm:px-6">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                   <SidebarTrigger className="lg:hidden">
                     <Menu />
                   </SidebarTrigger>
@@ -271,7 +277,7 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                   )}
                   <h1
                     className={cn(
-                      "flex items-center gap-2 text-title",
+                      "flex shrink-0 items-center gap-2 text-title",
                       isCalculatorRoute
                         ? "text-[15px] font-medium tracking-[-0.01em] font-serif dark:font-body"
                         : "font-serif text-[22px] font-normal tracking-[-0.02em] dark:font-body dark:text-xl dark:font-semibold dark:tracking-[-0.02em]"
@@ -280,8 +286,11 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                     {HeaderIcon && <HeaderIcon className="h-4 w-4 text-accent" />}
                     {pageTitle}
                   </h1>
+                  {isChatbotRoute && (
+                    <div id="chatbot-header-slot" className="flex min-w-0 items-center" />
+                  )}
               </div>
-               <div className="flex items-center gap-3">
+               <div className="flex shrink-0 items-center gap-3">
                  <ThemeToggle compact />
                  {user && (
                    <Link href="/profile">
@@ -294,8 +303,14 @@ function AppLayoutComponent({ children }: { children: React.ReactNode }) {
                  )}
                </div>
           </header>
-          <div className="flex-1">
-            <main className="p-4 sm:p-6">
+          <div className={cn("flex-1", isChatbotRoute && "flex min-h-0 flex-col overflow-hidden")}>
+            <main
+              className={cn(
+                isChatbotRoute
+                  ? "flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+                  : "p-4 sm:p-6"
+              )}
+            >
               {mainContent}
             </main>
           </div>

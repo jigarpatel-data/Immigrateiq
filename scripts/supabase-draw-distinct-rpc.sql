@@ -28,7 +28,25 @@ AS $$
   ORDER BY 1;
 $$;
 
+CREATE OR REPLACE FUNCTION public.get_draw_program_categories()
+RETURNS TABLE (program_name text, category text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  SELECT DISTINCT
+    btrim(program_name::text) AS program_name,
+    btrim(category::text) AS category
+  FROM public.draw_table_enriched_v
+  WHERE (program_name IS NOT NULL AND btrim(program_name::text) <> '')
+     OR (category IS NOT NULL AND btrim(category::text) <> '')
+  ORDER BY 1, 2;
+$$;
+
 REVOKE EXECUTE ON FUNCTION public.get_draw_distinct_program_names() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_draw_distinct_categories() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.get_draw_program_categories() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_draw_distinct_program_names() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_draw_distinct_categories() TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_draw_program_categories() TO service_role;

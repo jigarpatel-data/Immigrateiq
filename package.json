@@ -14,6 +14,7 @@
     "start": "next start",
     "sync:ee-draws": "tsx scripts/sync-express-entry-draws.ts",
     "sync:oinp-draws": "tsx scripts/sync-oinp-draws.ts",
+    "sync:ee-knowledge": "tsx scripts/sync-ee-knowledge-embeddings.ts",
     "type": "module",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"

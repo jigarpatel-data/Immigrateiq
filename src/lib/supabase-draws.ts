@@ -620,6 +620,232 @@ async function fetchDistinctCategoriesUncached(): Promise<{ values?: string[]; e
   return fetchDistinctColumnViaRpcOrScan("category");
 }
 
+export type SupabaseDrawFilterOptionsResult = {
+  programNames?: string[];
+  categories?: string[];
+  categoriesByProgram?: Record<string, string[]>;
+  error?: string;
+};
+
+type DrawFilterOptionsData = {
+  programNames: string[];
+  categories: string[];
+  categoriesByProgram: Record<string, string[]>;
+};
+
+function buildFilterOptionsFromPairs(
+  pairs: Array<{ programName: string; category: string }>
+): DrawFilterOptionsData {
+  const programSet = new Set<string>();
+  const categorySet = new Set<string>();
+  const categoriesByProgramSets = new Map<string, Set<string>>();
+
+  for (const pair of pairs) {
+    const programName = pair.programName.trim();
+    const category = pair.category.trim();
+
+    if (programName) {
+      programSet.add(programName);
+      if (!categoriesByProgramSets.has(programName)) {
+        categoriesByProgramSets.set(programName, new Set<string>());
+      }
+    }
+    if (category) {
+      categorySet.add(category);
+    }
+    if (programName && category) {
+      categoriesByProgramSets.get(programName)!.add(category);
+    }
+  }
+
+  const programNames = Array.from(programSet).sort((a, b) => a.localeCompare(b));
+  const categories = Array.from(categorySet).sort((a, b) => a.localeCompare(b));
+  const categoriesByProgram: Record<string, string[]> = {};
+
+  for (const programName of programNames) {
+    categoriesByProgram[programName] = Array.from(
+      categoriesByProgramSets.get(programName) ?? []
+    ).sort((a, b) => a.localeCompare(b));
+  }
+
+  return { programNames, categories, categoriesByProgram };
+}
+
+async function fetchDrawFilterOptionsStrict(): Promise<DrawFilterOptionsData> {
+  const configError = getSupabaseConfigError();
+  if (configError) {
+    throw new Error(configError);
+  }
+
+  const supabase = getSupabaseServerClient();
+  if (!supabase) {
+    throw new Error(getSupabaseConfigError() ?? "Supabase client failed.");
+  }
+
+  const table = drawsSource();
+  if (!table) {
+    throw new Error("SUPABASE_DRAWS_TABLE is not set.");
+  }
+
+  // Tier 1: Single-round-trip Postgres RPC
+  const rpcRes = await supabase.rpc("get_draw_program_categories");
+  if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+    const pairs = (rpcRes.data as Record<string, unknown>[]).map((row) => ({
+      programName: toText(row.program_name),
+      category: toText(row.category),
+    }));
+    return buildFilterOptionsFromPairs(pairs);
+  }
+  if (rpcRes.error) {
+    console.warn(
+      '[fetchDrawFilterOptionsStrict] RPC "get_draw_program_categories" unavailable, trying fallback:',
+      rpcRes.error.message
+    );
+  }
+
+  // Tier 2: Fast base-table path for draw_table_enriched_v
+  if (table === "draw_table_enriched_v") {
+    try {
+      const fetchActiveDrawStreamIds = async (): Promise<Set<string>> => {
+        const streamIds = new Set<string>();
+        let scanOffset = 0;
+
+        while (true) {
+          const { data, error } = await supabase
+            .from("draw_table")
+            .select("stream_id")
+            .order("draw_id", { ascending: true })
+            .range(scanOffset, scanOffset + DISTINCT_SCAN_PAGE - 1);
+
+          if (error) {
+            throw new Error(error.message || "Failed to scan draw_table stream IDs.");
+          }
+
+          const rows = (data ?? []) as Array<{ stream_id: unknown }>;
+          for (const row of rows) {
+            const streamId = toText(row.stream_id);
+            if (streamId) streamIds.add(streamId);
+          }
+
+          if (rows.length < DISTINCT_SCAN_PAGE) break;
+          scanOffset += DISTINCT_SCAN_PAGE;
+        }
+
+        return streamIds;
+      };
+
+      const [streamsRes, programsRes, activeDrawStreamIds] = await Promise.all([
+        supabase
+          .from("stream")
+          .select("stream_id, stream_name, program_id")
+          .eq("status", "active"),
+        supabase
+          .from("Programs")
+          .select("id, program_id, program_name")
+          .order("id", { ascending: true }),
+        fetchActiveDrawStreamIds(),
+      ]);
+
+      if (streamsRes.error) {
+        throw new Error(streamsRes.error.message || "Failed to load active streams.");
+      }
+      if (programsRes.error) {
+        throw new Error(programsRes.error.message || "Failed to load programs.");
+      }
+
+      const programNameById = new Map<string, string>();
+      for (const row of (programsRes.data ?? []) as Array<{
+        id: unknown;
+        program_id: unknown;
+        program_name: unknown;
+      }>) {
+        const programId = toText(row.program_id);
+        if (programId && !programNameById.has(programId)) {
+          programNameById.set(programId, toText(row.program_name));
+        }
+      }
+
+      const pairs: Array<{ programName: string; category: string }> = [];
+      for (const stream of (streamsRes.data ?? []) as Array<{
+        stream_id: unknown;
+        stream_name: unknown;
+        program_id: unknown;
+      }>) {
+        const streamId = toText(stream.stream_id);
+        if (!streamId || !activeDrawStreamIds.has(streamId)) continue;
+        pairs.push({
+          programName: programNameById.get(toText(stream.program_id)) ?? "",
+          category: toText(stream.stream_name),
+        });
+      }
+
+      return buildFilterOptionsFromPairs(pairs);
+    } catch (err) {
+      console.warn(
+        "[fetchDrawFilterOptionsStrict] Base-table path failed, falling back to view scan:",
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+
+  // Tier 3: Generic fallback scan on `table`
+  const pairs: Array<{ programName: string; category: string }> = [];
+  let scanOffset = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("program_name, category")
+      .range(scanOffset, scanOffset + DISTINCT_SCAN_PAGE - 1);
+
+    if (error) {
+      throw new Error(
+        error.message || `Failed to scan filter options from "${table}".`
+      );
+    }
+
+    const rows = (data ?? []) as Record<string, unknown>[];
+    for (const row of rows) {
+      pairs.push({
+        programName: toText(row.program_name),
+        category: toText(row.category),
+      });
+    }
+
+    if (rows.length < DISTINCT_SCAN_PAGE) break;
+    scanOffset += DISTINCT_SCAN_PAGE;
+  }
+
+  return buildFilterOptionsFromPairs(pairs);
+}
+
+/** Combined program + category cross-filter options (cached + RPC when installed). */
+export async function getSupabaseDrawFilterOptions(): Promise<SupabaseDrawFilterOptionsResult> {
+  try {
+    await requireAuth();
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
+
+  const table = drawsSource();
+  if (!table) return { error: "SUPABASE_DRAWS_TABLE is not set." };
+
+  try {
+    const options = await unstable_cache(
+      fetchDrawFilterOptionsStrict,
+      ["draw-filter-options-v1", table],
+      { revalidate: DRAW_FILTER_REVALIDATE_SEC }
+    )();
+    return options;
+  } catch (err) {
+    console.error("[getSupabaseDrawFilterOptions]", err);
+    return {
+      error: err instanceof Error ? err.message : "Failed to load draw filter options.",
+    };
+  }
+}
+
 /** Distinct program_name values for filters (cached + RPC when installed). */
 export async function getSupabaseDistinctProgramNames(): Promise<{ values?: string[]; error?: string }> {
   try {
