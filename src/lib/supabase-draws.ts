@@ -38,6 +38,20 @@ export type SupabaseDrawsResult = {
   offset?: string;
 };
 
+export type SupabaseRecentDrawSummary = {
+  id: string;
+  date: string;
+  program: string;
+  province: string;
+  invitations: string;
+  score: string;
+};
+
+export type SupabaseRecentDrawsResult = {
+  draws?: SupabaseRecentDrawSummary[];
+  error?: string;
+};
+
 type DbDrawRow = {
   draw_id: unknown;
   draw_date: unknown;
@@ -48,6 +62,7 @@ type DbDrawRow = {
   occupation: unknown;
   noc_code: unknown;
   teer_category: unknown;
+  link?: unknown;
 };
 
 function toText(value: unknown): string {
@@ -86,15 +101,23 @@ function formatGroupedNoc(matchedNocs: string[]): string {
 function toGroupedDrawFields(row: DbDrawRow, matchedNocs: string[]): Omit<Draw, "id"> {
   const score = toText(row.score) || undefined;
   const invites = toText(row.total_draw_invitations) || undefined;
+  const programName = toText(row.program_name);
+  const rawLink = toText(row.link);
+  const url =
+    rawLink.startsWith("http://") || rawLink.startsWith("https://")
+      ? rawLink
+      : /oinp|ontario/i.test(programName)
+        ? "https://www.ontario.ca/page/2026-ontario-immigrant-nominee-program-updates"
+        : "https://www.canada.ca/en/immigration-refugees-citizenship.html";
 
   return {
     "Draw Date": toText(row.draw_date),
-    Province: toText(row.program_name),
+    Province: programName,
     Category: toText(row.category),
     Score: score,
     "Total Draw Invitations": invites,
     "NOC/Other": formatGroupedNoc(matchedNocs),
-    URL: "https://www.canada.ca/en/immigration-refugees-citizenship.html",
+    URL: url,
     Details: undefined,
     Notes: undefined,
     matchedNocs,
@@ -163,7 +186,7 @@ async function fetchSupabaseDrawsUncached(
     let q = supabase
       .from(table)
       .select(
-        "draw_id, draw_date, score, total_draw_invitations, category, program_name, occupation, noc_code, teer_category"
+        "draw_id, draw_date, score, total_draw_invitations, category, program_name, occupation, noc_code, teer_category, link"
       )
       .order("draw_date", { ascending: false })
       .order("draw_id", { ascending: false })
@@ -310,12 +333,210 @@ export async function getSupabaseDraws(
   if (isFirstPageUnfilteredDraws(offset, filters) && isDefaultLimit) {
     return unstable_cache(
       async () => fetchSupabaseDrawsUncached(undefined, undefined, DEFAULT_UNIQUE_DRAWS),
-      ["draw-tracker-first-page-v5", table],
+      ["draw-tracker-first-page-v6", table],
       { revalidate: DRAW_FIRST_PAGE_REVALIDATE_SEC }
     )();
   }
 
   return fetchSupabaseDrawsUncached(offset, filters, limit);
+}
+
+const DEFAULT_RECENT_DRAWS_LIMIT = 8;
+const MAX_RECENT_DRAWS_LIMIT = 50;
+
+function clampRecentDrawsLimit(limit?: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_RECENT_DRAWS_LIMIT;
+  return Math.max(1, Math.min(MAX_RECENT_DRAWS_LIMIT, Math.floor(limit)));
+}
+
+async function fetchRecentDrawsSummaryStrict(
+  province?: string,
+  limit = DEFAULT_RECENT_DRAWS_LIMIT
+): Promise<SupabaseRecentDrawSummary[]> {
+  const configError = getSupabaseConfigError();
+  if (configError) {
+    throw new Error(configError);
+  }
+
+  const supabase = getSupabaseServerClient();
+  if (!supabase) {
+    throw new Error(getSupabaseConfigError() ?? "Supabase client failed.");
+  }
+
+  const table = drawsSource();
+  if (!table) {
+    throw new Error("SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server.");
+  }
+
+  const clampedLimit = clampRecentDrawsLimit(limit);
+  const normalizedProvince =
+    province && province !== "All" ? normalizeFilterValue(province) : undefined;
+
+  if (table === "draw_table_enriched_v") {
+    const [streamsRes, programsRes] = await Promise.all([
+      supabase
+        .from("stream")
+        .select("stream_id, stream_name, program_id, program_name")
+        .eq("status", "active"),
+      supabase
+        .from("Programs")
+        .select("id, program_id, program_name")
+        .order("id", { ascending: true }),
+    ]);
+
+    if (streamsRes.error) {
+      throw new Error(streamsRes.error.message || "Failed to load active streams from Supabase.");
+    }
+    if (programsRes.error) {
+      throw new Error(programsRes.error.message || "Failed to load programs from Supabase.");
+    }
+
+    const programNameById = new Map<string, string>();
+    for (const row of (programsRes.data ?? []) as Array<{
+      id: unknown;
+      program_id: unknown;
+      program_name: unknown;
+    }>) {
+      const programId = toText(row.program_id);
+      const programName = toText(row.program_name);
+      if (programId && !programNameById.has(programId)) {
+        programNameById.set(programId, programName);
+      }
+    }
+
+    const streamInfoById = new Map<string, { streamName: string; programName: string }>();
+    for (const s of (streamsRes.data ?? []) as Array<{
+      stream_id: unknown;
+      stream_name: unknown;
+      program_id: unknown;
+      program_name: unknown;
+    }>) {
+      const streamId = toText(s.stream_id);
+      if (!streamId) continue;
+      const programId = toText(s.program_id);
+      const resolvedProgramName = programNameById.get(programId) || toText(s.program_name);
+      if (normalizedProvince && resolvedProgramName !== normalizedProvince) continue;
+      streamInfoById.set(streamId, {
+        streamName: toText(s.stream_name),
+        programName: resolvedProgramName,
+      });
+    }
+
+    const matchedStreamIds = Array.from(streamInfoById.keys());
+    if (matchedStreamIds.length === 0) {
+      return [];
+    }
+
+    const { data: drawRows, error: drawError } = await supabase
+      .from("draw_table")
+      .select("draw_id, ircc_draw_n, draw_date, stream_id, score_cutoff, invitations")
+      .in("stream_id", matchedStreamIds)
+      .order("draw_date", { ascending: false })
+      .order("ircc_draw_n", { ascending: false })
+      .limit(clampedLimit);
+
+    if (drawError) {
+      throw new Error(drawError.message || "Failed to load recent draws from Supabase.");
+    }
+
+    const seenKeys = new Set<string>();
+    const results: SupabaseRecentDrawSummary[] = [];
+
+    const rows = (drawRows ?? []) as Array<{
+      draw_id: unknown;
+      ircc_draw_n: unknown;
+      draw_date: unknown;
+      stream_id: unknown;
+      score_cutoff: unknown;
+      invitations: unknown;
+    }>;
+
+    for (let idx = 0; idx < rows.length; idx++) {
+      const row = rows[idx];
+      const streamInfo = streamInfoById.get(toText(row.stream_id));
+      const id = toText(row.ircc_draw_n) || toText(row.draw_id) || `draw-${idx}`;
+      const date = toText(row.draw_date) || "—";
+      const provinceName = streamInfo?.programName || normalizedProvince || "Express Entry";
+      const program = streamInfo?.streamName || provinceName;
+      const invitations = toText(row.invitations) || "—";
+      const score = toText(row.score_cutoff) || "—";
+      const key = id || `${date}|${program}|${score}|${invitations}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      results.push({ id, date, program, province: provinceName, invitations, score });
+    }
+
+    return results;
+  }
+
+  const fallback = await fetchSupabaseDrawsUncached(
+    undefined,
+    normalizedProvince ? { province: normalizedProvince } : undefined,
+    clampedLimit
+  );
+  if (fallback.error) {
+    throw new Error(fallback.error);
+  }
+
+  const seenKeys = new Set<string>();
+  const results: SupabaseRecentDrawSummary[] = [];
+
+  for (let idx = 0; idx < (fallback.draws ?? []).length; idx++) {
+    const d = fallback.draws![idx];
+    const date = d.fields["Draw Date"] || "—";
+    const provinceName = d.fields["Province"] || normalizedProvince || "Express Entry";
+    const program = d.fields["Category"] || provinceName;
+    const invitations = d.fields["Total Draw Invitations"] || "—";
+    const score = d.fields["Score"] || "—";
+    const id = d.id?.trim() || `draw-${idx}`;
+    const key = id || `${date}|${program}|${score}|${invitations}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    results.push({ id, date, program, province: provinceName, invitations, score });
+  }
+
+  return results;
+}
+
+/**
+ * Lightweight, cached recent draw summaries for dashboard cards/tables.
+ * Avoids scanning NOC-exploded rows from `draw_table_enriched_v`.
+ */
+export async function getSupabaseRecentDrawsSummary(options?: {
+  province?: string;
+  limit?: number;
+}): Promise<SupabaseRecentDrawsResult> {
+  try {
+    await requireAuth();
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
+
+  const table = drawsSource();
+  if (!table) {
+    return { error: "SUPABASE_DRAWS_TABLE is not set. Add it to .env.local and restart the dev server." };
+  }
+
+  const normalizedProvince =
+    options?.province && options.province !== "All"
+      ? normalizeFilterValue(options.province)
+      : undefined;
+  const clampedLimit = clampRecentDrawsLimit(options?.limit);
+
+  try {
+    const draws = await unstable_cache(
+      async () => fetchRecentDrawsSummaryStrict(normalizedProvince, clampedLimit),
+      ["dashboard-recent-draws-v1", table, normalizedProvince ?? "ALL", String(clampedLimit)],
+      { revalidate: DRAW_FIRST_PAGE_REVALIDATE_SEC }
+    )();
+    return { draws };
+  } catch (err) {
+    console.error("[getSupabaseRecentDrawsSummary]", err);
+    return {
+      error: err instanceof Error ? err.message : "Failed to load recent draws.",
+    };
+  }
 }
 
 const DISTINCT_SCAN_PAGE = 1000;

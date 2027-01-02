@@ -13,6 +13,7 @@
     "build": "next build",
     "start": "next start",
     "sync:ee-draws": "tsx scripts/sync-express-entry-draws.ts",
+    "sync:oinp-draws": "tsx scripts/sync-oinp-draws.ts",
     "type": "module",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"
